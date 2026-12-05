@@ -129,7 +129,7 @@ The system is built as a **Turborepo monorepo** with three independent Next.js a
 | **Monorepo** | ![Turborepo](https://img.shields.io/badge/-Turborepo-EF4444?logo=turborepo&logoColor=white) | Workspace orchestration for parallel development and builds |
 | **Framework** | ![Next.js](https://img.shields.io/badge/-Next.js_16-000000?logo=next.js&logoColor=white) | React framework with App Router, API Routes, and Turbopack |
 | **Language** | ![TypeScript](https://img.shields.io/badge/-TypeScript-3178C6?logo=typescript&logoColor=white) | Type-safe development across all services |
-| **Database** | ![MongoDB](https://img.shields.io/badge/-MongoDB-47A248?logo=mongodb&logoColor=white) ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) | One self-hosted `mongo:7` container with 3 isolated databases (one per system); payloads stored as native documents |
+| **Database** | ![MongoDB](https://img.shields.io/badge/-MongoDB-47A248?logo=mongodb&logoColor=white) ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) | MongoDB Atlas (shared team cluster) or self-hosted `mongo:7` Docker container with 3 isolated databases (one per system); payloads stored as native documents |
 | **AI Engine** | ![Google](https://img.shields.io/badge/-Gemma 4 9B_AI-8E75B2?logo=google&logoColor=white) | Data transformation via `@google/generative-ai` SDK with structured JSON output |
 | **Styling** | ![CSS3](https://img.shields.io/badge/-CSS3-1572B6?logo=css3&logoColor=white) | Custom design system per app (light mode, hospital-standard typography) |
 | **Shared** | ![npm](https://img.shields.io/badge/-Internal_Package-CB3837?logo=npm&logoColor=white) | `@adapt/shared` — TypeScript types, constants, and FHIR system URIs |
@@ -198,7 +198,7 @@ adapt-lhie-prototype/
 |---|---|---|
 | **Node.js** | 20.9 or newer (LTS recommended) — Next.js 16 will not run on older versions | All apps |
 | **npm** | 10+ (ships with Node 20+) | Installing dependencies |
-| **Docker Desktop** | Latest. On Windows it needs **WSL 2** (see below). Not needed if you use a local MongoDB 7 install or MongoDB Atlas instead | Running MongoDB |
+| **Docker Desktop** | *Optional* — Only needed if you want a local/offline MongoDB container instead of the shared **MongoDB Atlas** cluster (or if school Wi-Fi blocks port `27017`). On Windows it needs **WSL 2** | Local/offline MongoDB |
 | **Git** | Any recent version | Cloning |
 | **Go** | 1.22+ — *optional* | The deterministic mapper used when AI is turned off. Without it, the iPaaS falls back to a built-in TypeScript mapper and `npm run dev` prints a harmless `go-mapper` error |
 | **Gemini / Groq API keys** | Free keys from [aistudio.google.com](https://aistudio.google.com/apikey) and [console.groq.com](https://console.groq.com) — *optional* | AI transformation mode. Without keys, turn AI off in the dashboard (or the app falls back to the algorithm) |
@@ -211,11 +211,11 @@ adapt-lhie-prototype/
 
 **Ports used:** `3000` (iPaaS), `3001` (iHOMIS), `3002` (WAH), `27017` (MongoDB, bound to localhost only). Make sure nothing else is using them.
 
-### 1. Clone the Repository
+### 1. Clone the Repository & Pull Latest Branch
 
 ```bash
-git clone https://github.com/Vince0028/WAH4PC4-MERGE-CONFLICT.git
-cd WAH4PC4-MERGE-CONFLICT
+git clone https://github.com/APC-SoCIT/APC-2026-2027-T1-IT241-Grp3-WAH4PCE-An-AI-Driven-Interoperability-Bridge-for-iHOMIS.git
+cd APC-2026-2027-T1-IT241-Grp3-WAH4PCE-An-AI-Driven-Interoperability-Bridge-for-iHOMIS/System
 ```
 
 ### 2. Install Dependencies
@@ -224,9 +224,9 @@ cd WAH4PC4-MERGE-CONFLICT
 npm install
 ```
 
-### 3. Set Up MongoDB
+### 3. Choose Your MongoDB Backend
 
-All three apps share one MongoDB server with three isolated databases:
+All three apps connect to MongoDB using three isolated databases:
 
 | Database | App | Collections |
 |----------|-----|-------------|
@@ -234,6 +234,14 @@ All three apps share one MongoDB server with three isolated databases:
 | `ihomis` | iHOMIS | `ihomis_patients`, `ihomis_incoming_requests` |
 | `wah_hospital` | WAH | `wah_patients`, `wah_incoming_requests`, `wah_outbound_requests` |
 
+#### Option A — Shared MongoDB Atlas Cluster *(Recommended for Team Development — No Docker Needed)*
+Our team's MongoDB Atlas cluster is **already initialized and migrated** (all 3 databases, 8 collections, `$jsonSchema` validators, 28 indexes, and the migrated iPaaS settings/transactions/users).
+1. Ask a teammate in the group chat for the shared `MONGODB_URI` (`mongodb+srv://...`) and AI API keys.
+2. Skip straight to **Step 4** and paste that `MONGODB_URI` into your three `.env.local` files.
+3. *(Optional)* Install **MongoDB Compass** and paste the same `MONGODB_URI` to browse collections visually.
+
+#### Option B — Local / Offline MongoDB via Docker *(Fallback if School Wi-Fi Blocks Port `27017`)*
+If you want your own local database or are on a network that blocks Atlas:
 ```bash
 # Start MongoDB (port 27017, data kept in the `mongo_data` Docker volume)
 docker compose up -d mongo
@@ -246,23 +254,21 @@ node database/mongodb/init_mongodb.mjs
 node database/mongodb/migrate_from_backup.mjs "<path-to-backup-file>"
 ```
 
-Scripts read `MONGODB_URI` (default `mongodb://127.0.0.1:27017`). Using MongoDB Atlas instead? Set `MONGODB_URI=mongodb+srv://...` — nothing else changes.
-
 > **Note:** Records keep their UUID `id` field (MongoDB's internal `_id` is never exposed). Collection rules (required fields, enums, max lengths) are enforced by `$jsonSchema` validators defined in `database/mongodb/schema.mjs`.
 
 ### 4. Configure Environment Variables
 
-`.env.local` files are **not committed** (they contain secrets), so every team member creates their own. Create one file in each app directory:
+`.env.local` files are **not committed** (they contain secrets), so every team member creates their own. Create one file in each app directory (use the shared Atlas `mongodb+srv://...` URI for Option A, or `mongodb://127.0.0.1:27017` for Option B):
 
 **`apps/adapt-ipaas/.env.local`**
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=adapt_ipaas
 JWT_SECRET=replace-with-a-long-random-secret
 
 # Optional — AI transformation (leave out to use the algorithmic fallback)
 GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3.1-flash-lite
 GROQ_API_KEY=your-groq-api-key
 
 # Optional — only needed if your apps are not on the default local ports
@@ -272,19 +278,19 @@ WAH_WEBHOOK_URL=http://localhost:3002/api/webhook
 
 **`apps/ihomis/.env.local`**
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=ihomis
 NEXT_PUBLIC_IPAAS_API_URL=http://localhost:3000/api
 ```
 
 **`apps/wah-hospital/.env.local`**
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=wah_hospital
 NEXT_PUBLIC_IPAAS_API_URL=http://localhost:3000/api
 ```
 
-> `.env.example` in this folder lists every variable. Using MongoDB Atlas? Set `MONGODB_URI` to your `mongodb+srv://...` string — the database names stay the same.
+> `.env.example` in this folder lists every variable. **Never commit `.env.local` or paste real passwords into tracked files.**
 
 ### 5. Run All Services
 
@@ -325,7 +331,7 @@ Any record you create in the UI is stored in MongoDB. You can inspect it with `d
 | Symptom | Fix |
 |---|---|
 | `MONGODB_URI is not configured` | The app's `.env.local` is missing or in the wrong folder. Restart `npm run dev` after creating it |
-| `MongoServerSelectionError` / connection refused | MongoDB is not running. Start Docker Desktop, then `docker compose up -d mongo` |
+| `MongoServerSelectionError` / `querySrv ETIMEOUT` | For **Atlas**: verify `0.0.0.0/0` is allowed in Atlas **Network Access**, check your password in `MONGODB_URI`, or switch to Option B if school Wi-Fi blocks port `27017`. For **Docker**: start Docker Desktop, then run `docker compose up -d mongo` |
 | `Docker Desktop is unable to start` | WSL 2 or virtualization is off — see *Windows + Docker Desktop setup* above |
 | `EADDRINUSE: address already in use :::3001` | Another copy of the app is running. Close the old terminal or stop the process using that port |
 | `npm run dev` prints `'go' is not recognized` | Go is optional. The iPaaS still works using the TypeScript fallback mapper |

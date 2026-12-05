@@ -1,0 +1,34 @@
+# Git & OS
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+
+# Dependencies & Build Caches
+node_modules
+**/node_modules
+**/.next
+**/.turbo
+**/out
+**/dist
+**/build
+**/*.tsbuildinfo
+
+# Secrets & local env files
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Binaries & non-runtime docs/assets
+**/*.exe
+**/*.exe~
+**/*.docx
+**/*.pdf
+**/*.xlsx
+**/*.zip
+diagrams
+AIConsultationForDiagrams
+database
+build_assets
+*.md

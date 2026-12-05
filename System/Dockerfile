@@ -1,53 +1,45 @@
 FROM node:20-alpine AS base
-
-FROM base AS builder
 RUN apk add --no-cache libc6-compat
-RUN apk update
-# Set working directory
-WORKDIR /app
-RUN npm install -g turbo
-COPY . .
-ARG APP_NAME
-RUN turbo prune ${APP_NAME} --docker
 
-# Add lockfile and package.json's of isolated subworkspace
-FROM base AS installer
-RUN apk add --no-cache libc6-compat
-RUN apk update
+FROM base AS deps
 WORKDIR /app
 
-# First install dependencies (as they change less often)
-COPY .gitignore .gitignore
-COPY --from=builder /app/out/json/ .
-COPY --from=builder /app/out/package-lock.json ./package-lock.json
+COPY package.json package-lock.json ./
+COPY apps/adapt-ipaas/package.json ./apps/adapt-ipaas/package.json
+COPY apps/ihomis/package.json ./apps/ihomis/package.json
+COPY apps/wah-hospital/package.json ./apps/wah-hospital/package.json
+
 RUN npm ci
 
-# Build the project and its dependencies
-COPY --from=builder /app/out/full/ .
-ARG APP_NAME
-RUN npx turbo run build --filter=${APP_NAME}...
+FROM base AS builder
+WORKDIR /app
+ARG APP_NAME=adapt-ipaas
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json turbo.json ./
+COPY apps/${APP_NAME} ./apps/${APP_NAME}
+
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npx turbo run build --filter=${APP_NAME}
 
 FROM base AS runner
 WORKDIR /app
-ARG APP_NAME
+ARG APP_NAME=adapt-ipaas
 ENV APP_NAME=${APP_NAME}
 
-# Don't run production as root
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
+
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
+
 USER nextjs
-
-# Set environment variables for Next.js telemetry and environment
-ENV NEXT_TELEMETRY_DISABLED 1
-ENV NODE_ENV production
-
-# Automatically leverage output traces to reduce image size
-COPY --from=installer --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
-COPY --from=installer --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
-COPY --from=installer --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
-
 EXPOSE 3000
-ENV PORT 3000
 
-# The standalone build outputs a server.js file
-CMD node apps/${APP_NAME}/server.js
+CMD ["sh", "-c", "node apps/${APP_NAME}/server.js"]

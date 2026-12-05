@@ -1,31 +1,64 @@
-version: '3.8'
-
 services:
+  go-mapper:
+    build:
+      context: ./apps/adapt-ipaas/go-mapper
+      dockerfile: Dockerfile
+    expose:
+      - "4000"
+    environment:
+      - GO_MAPPER_PORT=4000
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
   adapt-ipaas:
     build:
       context: .
+      dockerfile: Dockerfile
       args:
         APP_NAME: adapt-ipaas
     ports:
-      - "3000:3000"
+      - "${IPAAS_PORT:-3000}:3000"
     env_file:
-      - ./apps/adapt-ipaas/.env.local
+      - ./apps/adapt-ipaas/.env.production
     environment:
-      # Override localhost with Docker internal networking
-      - IHOMIS_WEBHOOK_URL=http://ihomis:3000/api/webhook
-      # WAH_WEBHOOK_URL will be loaded from your .env.local and should point to the real WAH clinic URL when ready
-
-  ihomis:
-    build:
-      context: .
-      args:
-        APP_NAME: ihomis
-    ports:
-      - "3001:3000"
-    env_file:
-      - ./apps/ihomis/.env.local
-    environment:
-      # Override localhost with Docker internal networking
-      - NEXT_PUBLIC_IPAAS_API_URL=http://adapt-ipaas:3000/api
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      - GO_MAPPER_URL=http://go-mapper:4000/transform
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
     depends_on:
-      - adapt-ipaas
+      go-mapper:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # Instant zero-config public HTTPS link (https://<random>.trycloudflare.com)
+  tunnel-quick:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel-quick"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://adapt-ipaas:3000"]
+    depends_on:
+      adapt-ipaas:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Permanent custom domain link (requires TUNNEL_TOKEN in apps/adapt-ipaas/.env.production)
+  tunnel-custom:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel-custom"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - ./apps/adapt-ipaas/.env.production
+    depends_on:
+      adapt-ipaas:
+        condition: service_healthy
+    restart: unless-stopped

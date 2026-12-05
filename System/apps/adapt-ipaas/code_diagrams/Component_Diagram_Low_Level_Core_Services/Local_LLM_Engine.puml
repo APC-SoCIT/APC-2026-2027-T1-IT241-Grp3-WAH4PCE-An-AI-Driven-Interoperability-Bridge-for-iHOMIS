@@ -1,0 +1,20 @@
+@startuml Local_LLM_Engine
+!theme plain
+title C4 Level 4 — Code Diagram: Gemma 4 9B Engine
+
+package "AI Translation Service (src/lib/ai.ts)" {
+    class "transformWithAI(payload, direction)" as TransformWithAI <<Async Function>> {
+        + execute(): TransformResult
+    }
+}
+
+package "Model SDK Clients" {
+    class "Ollama Client" as OllamaClient <<SDK>> {
+        + chat(model: "gemma:9b", prompt: String): JSON
+    }
+}
+
+TransformWithAI --> OllamaClient : try Gemma 4 9B Model
+OllamaClient ..> TransformWithAI : returns JSON
+
+@enduml

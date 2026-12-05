@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { findOneDoc, insertDoc, isDuplicateKeyError } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 
@@ -14,11 +14,7 @@ export async function POST(request: Request) {
     }
 
     // Check if user already exists
-    const { data: existingUser } = await supabaseAdmin
-      .from('app_users')
-      .select('id')
-      .or(`email.eq.${email},username.eq.${username}`)
-      .single();
+    const existingUser = await findOneDoc('app_users', { $or: [{ email }, { username }] });
 
     if (existingUser) {
       return NextResponse.json({ error: 'Username or email already taken' }, { status: 409 });
@@ -29,20 +25,19 @@ export async function POST(request: Request) {
     const password_hash = await bcrypt.hash(password, salt);
 
     // Insert the user
-    const { data: newUser, error: insertError } = await supabaseAdmin
-      .from('app_users')
-      .insert([
-        {
-          username,
-          name,
-          email,
-          password_hash,
-        },
-      ])
-      .select('id, username, email, name')
-      .single();
-
-    if (insertError || !newUser) {
+    let newUser: { id: string; username: string; email: string; name: string };
+    try {
+      const created = await insertDoc<{ id: string; username: string; email: string; name: string }>('app_users', {
+        username,
+        name,
+        email,
+        password_hash,
+      });
+      newUser = { id: created.id, username: created.username, email: created.email, name: created.name };
+    } catch (insertError) {
+      if (isDuplicateKeyError(insertError)) {
+        return NextResponse.json({ error: 'Username or email already taken' }, { status: 409 });
+      }
       console.error('Registration error:', insertError);
       return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
     }

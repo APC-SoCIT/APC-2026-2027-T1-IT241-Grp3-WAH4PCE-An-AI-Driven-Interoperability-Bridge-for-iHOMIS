@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 
 /**
  * GET /api/patients — Fetch iHOMIS patient records
@@ -14,17 +14,18 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status');
     const id = searchParams.get('id');
 
+    const col = await getCollection('ihomis_patients');
+
     if (id) {
-      const { data, error } = await supabaseAdmin.from('ihomis_patients').select('*').eq('id', id).single();
-      if (error) return NextResponse.json({ success: false, message: error.message }, { status: 404 });
+      const data = await col.findOne({ id }, { projection: { _id: 0 } });
+      if (!data) return NextResponse.json({ success: false, message: 'Record not found' }, { status: 404 });
       return NextResponse.json({ success: true, data });
     }
 
-    let query = supabaseAdmin.from('ihomis_patients').select('*').order('created_at', { ascending: false });
-    if (source) query = query.eq('source', source);
-    if (status) query = query.eq('status', status);
-    const { data, error } = await query;
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const filter: Record<string, string> = {};
+    if (source) filter.source = source;
+    if (status) filter.status = status;
+    const data = await col.find(filter, { projection: { _id: 0 } }).sort({ created_at: -1 }).toArray();
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[iHOMIS API] Error:', error);
@@ -42,24 +43,22 @@ export async function POST(request: NextRequest) {
       ? `${patient_data.patient_lname}, ${patient_data.patient_fname} ${patient_data.patient_mname || ''}`.trim()
       : patient_data.patient_name || 'Unknown';
 
-    const { data, error } = await supabaseAdmin
-      .from('ihomis_patients')
-      .insert({
-        patient_name: patientName,
-        philhealth_no: patient_data.philhealth_no || '',
-        sex: patient_data.sex || '',
-        dob: patient_data.dob || null,
-        diagnosis_code: patient_data.diagnosis_code || '',
-        diagnosis_desc: patient_data.diagnosis_desc || '',
-        priority: patient_data.priority || 'ROUTINE',
-        hl7v2_payload: patient_data,
-        consent_signed: consent_signed ?? false,
-        status: 'SAVED',
-        source: 'LOCAL',
-      })
-      .select().single();
+    const data = await insertDoc<{ id: string }>('ihomis_patients', {
+      patient_name: patientName,
+      philhealth_no: patient_data.philhealth_no || '',
+      sex: patient_data.sex || '',
+      dob: patient_data.dob || null,
+      diagnosis_code: patient_data.diagnosis_code || '',
+      diagnosis_desc: patient_data.diagnosis_desc || '',
+      priority: patient_data.priority || 'ROUTINE',
+      hl7v2_payload: patient_data,
+      raw_source_payload: null,
+      consent_signed: consent_signed ?? false,
+      status: 'SAVED',
+      source: 'LOCAL',
+      rejection_reason: null,
+    });
 
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
     console.log(`[iHOMIS] Patient saved: ${data.id}`);
     return NextResponse.json({ success: true, data, message: 'Patient record saved' });
   } catch (error) {
@@ -95,8 +94,8 @@ export async function PUT(request: NextRequest) {
 
     Object.keys(updateData).forEach(k => updateData[k] === undefined && delete updateData[k]);
 
-    const { data, error } = await supabaseAdmin.from('ihomis_patients').update(updateData).eq('id', id).select().single();
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const data = await updateById('ihomis_patients', id, updateData);
+    if (!data) return NextResponse.json({ success: false, message: 'Record not found' }, { status: 404 });
     return NextResponse.json({ success: true, data, message: 'Record updated' });
   } catch (error) {
     console.error('[iHOMIS Update] Error:', error);
@@ -110,8 +109,8 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, message: 'id is required' }, { status: 400 });
 
-    const { error } = await supabaseAdmin.from('ihomis_patients').delete().eq('id', id);
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const col = await getCollection('ihomis_patients');
+    await col.deleteOne({ id });
     console.log(`[iHOMIS] Patient deleted: ${id}`);
     return NextResponse.json({ success: true, message: 'Record deleted' });
   } catch (error) {

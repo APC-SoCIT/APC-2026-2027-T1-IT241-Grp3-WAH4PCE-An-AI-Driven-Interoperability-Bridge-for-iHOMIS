@@ -20,7 +20,7 @@
   <p>
     <img src="https://img.shields.io/badge/-Next.js_16-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js">
     <img src="https://img.shields.io/badge/-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
-    <img src="https://img.shields.io/badge/-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase">
+    <img src="https://img.shields.io/badge/-MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB">
     <img src="https://img.shields.io/badge/-Gemma 4 9B_AI-8E75B2?style=for-the-badge&logo=google&logoColor=white" alt="Gemma 4 9B">
     <img src="https://img.shields.io/badge/-HL7_FHIR_R4-DC382D?style=for-the-badge&logo=data:image/svg+xml;base64,&logoColor=white" alt="FHIR R4">
     <img src="https://img.shields.io/badge/-Turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white" alt="Turborepo">
@@ -55,11 +55,11 @@ The system follows a **3-node hub-and-spoke architecture** with the iPaaS acting
 │   iHOMIS (DOH)  │──HL7v2──▶│    ADAPT iPaaS      │──FHIR──▶│  WAH Hospital   │
 │   Port :3001    │          │    Port :3000        │          │   Port :3002    │
 │                 │◀─iHOMIS──│                     │◀─FHIR───│                 │
-│   Supabase #1   │  JSON    │  Gemma 4 9B Engine   │  R4     │   Supabase #2   │
+│  MongoDB: ihomis│  JSON    │  Gemma 4 9B Engine   │  R4     │ MongoDB:wah_hosp│
 │                 │          │  + FHIR Validator    │          │                 │
 └─────────────────┘          │  + Transaction Logs  │          └─────────────────┘
                              │                     │
-                             │   Supabase #3       │
+                             │ MongoDB: adapt_ipaas│
                              └─────────────────────┘
 ```
 
@@ -129,7 +129,7 @@ The system is built as a **Turborepo monorepo** with three independent Next.js a
 | **Monorepo** | ![Turborepo](https://img.shields.io/badge/-Turborepo-EF4444?logo=turborepo&logoColor=white) | Workspace orchestration for parallel development and builds |
 | **Framework** | ![Next.js](https://img.shields.io/badge/-Next.js_16-000000?logo=next.js&logoColor=white) | React framework with App Router, API Routes, and Turbopack |
 | **Language** | ![TypeScript](https://img.shields.io/badge/-TypeScript-3178C6?logo=typescript&logoColor=white) | Type-safe development across all services |
-| **Database** | ![Supabase](https://img.shields.io/badge/-Supabase-3ECF8E?logo=supabase&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/-PostgreSQL-4169E1?logo=postgresql&logoColor=white) | 3 isolated Supabase projects (one per system) with JSONB payload storage |
+| **Database** | ![MongoDB](https://img.shields.io/badge/-MongoDB-47A248?logo=mongodb&logoColor=white) ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) | One self-hosted `mongo:7` container with 3 isolated databases (one per system); payloads stored as native documents |
 | **AI Engine** | ![Google](https://img.shields.io/badge/-Gemma 4 9B_AI-8E75B2?logo=google&logoColor=white) | Data transformation via `@google/generative-ai` SDK with structured JSON output |
 | **Styling** | ![CSS3](https://img.shields.io/badge/-CSS3-1572B6?logo=css3&logoColor=white) | Custom design system per app (light mode, hospital-standard typography) |
 | **Shared** | ![npm](https://img.shields.io/badge/-Internal_Package-CB3837?logo=npm&logoColor=white) | `@adapt/shared` — TypeScript types, constants, and FHIR system URIs |
@@ -147,7 +147,7 @@ adapt-lhie-prototype/
 │   │   └── src/lib/
 │   │       ├── Gemma 4 9B.ts     # AI transformation with model fallback
 │   │       ├── validator.ts  # FHIR R4 bundle validator
-│   │       └── supabase.ts   # Database client with env guard
+│   │       └── mongodb.ts    # MongoDB client + helpers (cached connection)
 │   │
 │   ├── ihomis/               # iHOMIS — DOH legacy system simulator (:3001)
 │   │   ├── src/app/
@@ -170,9 +170,12 @@ adapt-lhie-prototype/
 │           └── webhook/      # Receive transformed data from iPaaS
 │
 ├── database/
-│   ├── supabase_schema.sql   # iPaaS: adapt_transaction_logs
-│   ├── ihomis_schema.sql     # iHOMIS: ihomis_patients
-│   └── wah_schema.sql        # WAH: wah_patients
+│   ├── mongodb/              # MongoDB setup scripts (see Getting Started)
+│   │   ├── schema.mjs                          # Collections, validators, indexes
+│   │   ├── init_mongodb.mjs                    # Create DBs/collections/indexes
+│   │   ├── migrate_from_backup.mjs             # Import the Supabase pg_dump backup
+│   │   └── export_ihomis_wah_from_supabase.mjs # Optional: copy live Supabase rows
+│   └── *.sql                 # Legacy PostgreSQL/Supabase schemas (reference only)
 │
 ├── packages/
 │   └── shared/               # @adapt/shared — Types, constants, FHIR URIs
@@ -190,10 +193,23 @@ adapt-lhie-prototype/
 ## 🚀 Getting Started <a name="getting-started"></a>
 
 ### Prerequisites
-- **Node.js** 18+ (LTS recommended)
-- **npm** 9+
-- **3 Supabase projects** (free tier works) — one for each system
-- **Google Gemma 4 9B API key** — [Get one at aistudio.google.com](https://aistudio.google.com/apikey)
+
+| Requirement | Version / notes | Needed for |
+|---|---|---|
+| **Node.js** | 20.9 or newer (LTS recommended) — Next.js 16 will not run on older versions | All apps |
+| **npm** | 10+ (ships with Node 20+) | Installing dependencies |
+| **Docker Desktop** | Latest. On Windows it needs **WSL 2** (see below). Not needed if you use a local MongoDB 7 install or MongoDB Atlas instead | Running MongoDB |
+| **Git** | Any recent version | Cloning |
+| **Go** | 1.22+ — *optional* | The deterministic mapper used when AI is turned off. Without it, the iPaaS falls back to a built-in TypeScript mapper and `npm run dev` prints a harmless `go-mapper` error |
+| **Gemini / Groq API keys** | Free keys from [aistudio.google.com](https://aistudio.google.com/apikey) and [console.groq.com](https://console.groq.com) — *optional* | AI transformation mode. Without keys, turn AI off in the dashboard (or the app falls back to the algorithm) |
+
+**Windows + Docker Desktop setup (first time only)**
+1. Install Docker Desktop and choose **All-users installation** with the **WSL 2** backend (this needs your Windows admin password).
+2. If Docker says WSL is missing, open PowerShell **as administrator** and run `wsl --install --no-distribution`, then restart your PC.
+3. Make sure virtualization is enabled (Task Manager → Performance → CPU → *Virtualization: Enabled*). If it is disabled, turn on Intel VT-x / AMD-V in the BIOS.
+4. Start Docker Desktop and wait for **"Engine running"** before continuing. Check with `docker info`.
+
+**Ports used:** `3000` (iPaaS), `3001` (iHOMIS), `3002` (WAH), `27017` (MongoDB, bound to localhost only). Make sure nothing else is using them.
 
 ### 1. Clone the Repository
 
@@ -208,45 +224,67 @@ cd WAH4PC4-MERGE-CONFLICT
 npm install
 ```
 
-### 3. Set Up Databases
+### 3. Set Up MongoDB
 
-Run each SQL schema in its respective Supabase project's SQL Editor:
+All three apps share one MongoDB server with three isolated databases:
 
-| File | Supabase Project | Table Created |
-|------|-----------------|---------------|
-| `database/supabase_schema.sql` | iPaaS project | `adapt_transaction_logs` |
-| `database/ihomis_schema.sql` | iHOMIS project | `ihomis_patients` |
-| `database/wah_schema.sql` | WAH project | `wah_patients` |
+| Database | App | Collections |
+|----------|-----|-------------|
+| `adapt_ipaas` | iPaaS | `adapt_settings`, `adapt_transaction_logs`, `app_users` |
+| `ihomis` | iHOMIS | `ihomis_patients`, `ihomis_incoming_requests` |
+| `wah_hospital` | WAH | `wah_patients`, `wah_incoming_requests`, `wah_outbound_requests` |
 
-> **Important:** All schemas use `DROP TABLE IF EXISTS ... CASCADE` so they are safe to re-run.
+```bash
+# Start MongoDB (port 27017, data kept in the `mongo_data` Docker volume)
+docker compose up -d mongo
+
+# Create databases, collections, validators and indexes (safe to re-run)
+node database/mongodb/init_mongodb.mjs
+
+# Optional: import the iPaaS data (settings, transaction logs, users) from the team's Supabase pg_dump backup.
+# Ask a teammate for the backup file; skip this step if you just want an empty database.
+node database/mongodb/migrate_from_backup.mjs "<path-to-backup-file>"
+```
+
+Scripts read `MONGODB_URI` (default `mongodb://127.0.0.1:27017`). Using MongoDB Atlas instead? Set `MONGODB_URI=mongodb+srv://...` — nothing else changes.
+
+> **Note:** Records keep their UUID `id` field (MongoDB's internal `_id` is never exposed). Collection rules (required fields, enums, max lengths) are enforced by `$jsonSchema` validators defined in `database/mongodb/schema.mjs`.
 
 ### 4. Configure Environment Variables
 
-Create `.env.local` in each app directory:
+`.env.local` files are **not committed** (they contain secrets), so every team member creates their own. Create one file in each app directory:
 
 **`apps/adapt-ipaas/.env.local`**
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-ipaas-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-ipaas-anon-key
-Gemma 4 9B_API_KEY=your-Gemma 4 9B-api-key
-Gemma 4 9B_MODEL=gemma-4-9b
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=adapt_ipaas
+JWT_SECRET=replace-with-a-long-random-secret
+
+# Optional — AI transformation (leave out to use the algorithmic fallback)
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-2.0-flash
+GROQ_API_KEY=your-groq-api-key
+
+# Optional — only needed if your apps are not on the default local ports
 IHOMIS_WEBHOOK_URL=http://localhost:3001/api/webhook
 WAH_WEBHOOK_URL=http://localhost:3002/api/webhook
 ```
 
 **`apps/ihomis/.env.local`**
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-ihomis-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-ihomis-anon-key
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=ihomis
 NEXT_PUBLIC_IPAAS_API_URL=http://localhost:3000/api
 ```
 
 **`apps/wah-hospital/.env.local`**
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-wah-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-wah-anon-key
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=wah_hospital
 NEXT_PUBLIC_IPAAS_API_URL=http://localhost:3000/api
 ```
+
+> `.env.example` in this folder lists every variable. Using MongoDB Atlas? Set `MONGODB_URI` to your `mongodb+srv://...` string — the database names stay the same.
 
 ### 5. Run All Services
 
@@ -268,6 +306,35 @@ npm run dev:wah      # Port 3002
 4. Open **WAH** at `http://localhost:3002/inbox`
 5. View the received record → Click **View data comparison**
 6. Use the **Field Summary** / **Compare** tabs to verify the transformation
+
+### 7. Verify the MongoDB Backend
+
+```bash
+docker compose ps mongo                       # STATUS should say "healthy"
+curl http://localhost:3000/api/metrics        # iPaaS reachable; shows 143 records if you imported the backup
+curl http://localhost:3001/api/patients       # {"success":true,"data":[]} on a fresh database
+curl http://localhost:3002/api/patients       # same for WAH
+```
+
+Any record you create in the UI is stored in MongoDB. You can inspect it with `docker compose exec mongo mongosh ihomis --eval "db.ihomis_patients.find().pretty()"`.
+
+**Log in to the iPaaS dashboard** (`http://localhost:3000`): if you imported the backup, use an imported account; otherwise click **Register** and create one. The built-in demo admin `admin-test-001` / `admin` also works.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `MONGODB_URI is not configured` | The app's `.env.local` is missing or in the wrong folder. Restart `npm run dev` after creating it |
+| `MongoServerSelectionError` / connection refused | MongoDB is not running. Start Docker Desktop, then `docker compose up -d mongo` |
+| `Docker Desktop is unable to start` | WSL 2 or virtualization is off — see *Windows + Docker Desktop setup* above |
+| `EADDRINUSE: address already in use :::3001` | Another copy of the app is running. Close the old terminal or stop the process using that port |
+| `npm run dev` prints `'go' is not recognized` | Go is optional. The iPaaS still works using the TypeScript fallback mapper |
+| `Document failed validation` (HTTP 500) | The data breaks a collection rule (for example `sex` is limited to 1 character, status values are enums). Rules live in `database/mongodb/schema.mjs` |
+| Start from a clean database | `docker compose down -v` (deletes the `mongo_data` volume), then repeat step 3 |
+
+### Production / Proxmox deployment
+
+See [DEPLOY_PROXMOX.md](DEPLOY_PROXMOX.md). `docker compose up -d --build` also starts the `mongo` service for you; copy `apps/adapt-ipaas/.env.production.example` to `.env.production` first.
 
 ---
 
@@ -400,7 +467,7 @@ Each system uses a **Metadata + JSONB Payload** pattern for flexible data storag
 |------------|---------------|
 | **Next.js 16** | [nextjs.org/docs](https://nextjs.org/docs) |
 | **Turborepo** | [turbo.build/repo/docs](https://turbo.build/repo/docs) |
-| **Supabase** | [supabase.com/docs](https://supabase.com/docs) |
+| **MongoDB** | [mongodb.com/docs](https://www.mongodb.com/docs/) |
 | **Google Gemma 4 9B API** | [ai.google.dev/docs](https://ai.google.dev/docs) |
 | **@google/generative-ai** | [npmjs.com/package/@google/generative-ai](https://www.npmjs.com/package/@google/generative-ai) |
 
@@ -622,6 +689,6 @@ flowchart TD
     <strong>ADAPT LHIE</strong> — Advancing Philippine Health Interoperability
   </p>
   <p>
-    <sub>Built with Next.js, Supabase, and Gemma 4 9B</sub>
+    <sub>Built with Next.js, MongoDB, and Gemma 4 9B</sub>
   </p>
 </div>

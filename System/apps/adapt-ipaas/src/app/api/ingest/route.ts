@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 import { transformWithAI, getTransformDirection } from '@/lib/ai';
 import type { DataFormat } from '@/lib/ai';
 import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
 
 /**
- * Check the AI toggle setting from Supabase.
+ * Check the AI toggle setting from MongoDB.
  * Returns true if AI is enabled, false if we should use the Go deterministic mapper.
  */
 async function isAIEnabled(): Promise<boolean> {
   try {
-    const { data } = await supabaseAdmin
-      .from('adapt_settings')
-      .select('value')
-      .eq('key', 'ai_enabled')
-      .single();
+    const col = await getCollection<{ key: string; value: string }>('adapt_settings');
+    const data = await col.findOne({ key: 'ai_enabled' }, { projection: { _id: 0 } });
     if (!data) return true; // default: AI on
     return data.value === 'true';
   } catch {
@@ -50,7 +47,7 @@ async function callGoMapper(
 /**
  * POST /api/ingest
  * Main ingestion endpoint — receives data from any organization or WAH,
- * stores it in Supabase, triggers AI transformation, validates,
+ * stores it in MongoDB, triggers AI transformation, validates,
  * and forwards to the destination system.
  *
  * Now supports dynamic organization names and 2 data formats:
@@ -101,19 +98,16 @@ export async function POST(request: NextRequest) {
         ? { message: payload, format: sourceFormat }
         : payload;
 
-      const { data: quarantinedRecord } = await supabaseAdmin
-        .from('adapt_transaction_logs')
-        .insert({
-          source_system,
-          destination_system,
-          source_format: sourceFormat,
-          destination_format: destFormat,
-          raw_payload: rawPayloadForDb,
-          status: 'QUARANTINED',
-          error_message: consentError,
-        })
-        .select()
-        .single();
+      const quarantinedRecord = await insertDoc<{ id: string }>('adapt_transaction_logs', {
+        source_system,
+        destination_system,
+        source_format: sourceFormat,
+        destination_format: destFormat,
+        raw_payload: rawPayloadForDb,
+        status: 'QUARANTINED',
+        error_message: consentError,
+        version_etag: 1,
+      });
 
       return NextResponse.json({
         success: false,
@@ -131,55 +125,57 @@ export async function POST(request: NextRequest) {
     let transactionId: string;
 
     if (ipaas_transaction_id) {
-      // First fetch to check version_etag if provided (Optimistic Locking)
-      if (body.version_etag) {
-        const { data: existingRecord } = await supabaseAdmin
-          .from('adapt_transaction_logs')
-          .select('version_etag')
-          .eq('id', ipaas_transaction_id)
-          .single();
-          
-        if (existingRecord && existingRecord.version_etag !== body.version_etag) {
+      // Update the existing PENDING transaction (created during the request phase).
+      // When a version_etag is supplied, apply it as an optimistic lock (compare-and-set).
+      const col = await getCollection('adapt_transaction_logs');
+      const hasEtag = body.version_etag !== undefined && body.version_etag !== null && body.version_etag !== '';
+      const lockFilter = hasEtag
+        ? { id: ipaas_transaction_id, version_etag: body.version_etag }
+        : { id: ipaas_transaction_id };
+
+      const updatedData = await col.findOneAndUpdate(
+        lockFilter,
+        {
+          $set: {
+            raw_payload: rawPayloadForDb,
+            status: 'PENDING',
+            error_message: null,
+            ...(hasEtag ? { version_etag: Number(body.version_etag) + 1 } : {}),
+            updated_at: new Date(),
+          },
+        },
+        { returnDocument: 'after', projection: { _id: 0 } }
+      );
+
+      if (!updatedData) {
+        if (hasEtag && (await col.countDocuments({ id: ipaas_transaction_id }, { limit: 1 })) > 0) {
           return NextResponse.json({ success: false, message: 'Record version conflict (eTag mismatch)' }, { status: 409 });
         }
-      }
-
-      // Update the existing PENDING transaction (created during the request phase)
-      const { data: updatedData, error: updateErr } = await supabaseAdmin
-        .from('adapt_transaction_logs')
-        .update({
-          raw_payload: rawPayloadForDb,
-          status: 'PENDING',
-          error_message: null,
-          version_etag: body.version_etag ? body.version_etag + 1 : undefined
-        })
-        .eq('id', ipaas_transaction_id)
-        .select();
-        
-      if (updateErr || !updatedData || updatedData.length === 0) {
         return NextResponse.json({ success: false, message: 'Transaction record not found' }, { status: 404 });
       }
-      
+
       transactionId = ipaas_transaction_id;
       console.log(`[System (Internal)] Reusing existing transaction ${transactionId}`);
     } else {
-      const { data: insertedRecord, error: insertError } = await supabaseAdmin
-        .from('adapt_transaction_logs')
-        .insert({
+      let insertedRecord: { id: string };
+      try {
+        insertedRecord = await insertDoc<{ id: string }>('adapt_transaction_logs', {
           source_system,
           destination_system,
           source_format: sourceFormat,
           destination_format: destFormat,
           raw_payload: rawPayloadForDb,
           status: 'PENDING',
-        })
-        .select()
-        .single();
-
-      if (insertError) {
-        console.error('[System (Internal)] Supabase insert error:', insertError);
+          version_etag: 1,
+        });
+      } catch (insertError) {
+        console.error('[System (Internal)] MongoDB insert error:', insertError);
         return NextResponse.json(
-          { success: false, message: 'Failed to store transaction', error: insertError.message },
+          {
+            success: false,
+            message: 'Failed to store transaction',
+            error: insertError instanceof Error ? insertError.message : String(insertError),
+          },
           { status: 500 }
         );
       }
@@ -189,10 +185,7 @@ export async function POST(request: NextRequest) {
     console.log(`[System (Internal)] Transaction ${transactionId} stored as PENDING`);
 
     // --- 3. Update to TRANSFORMING ---
-    await supabaseAdmin
-      .from('adapt_transaction_logs')
-      .update({ status: 'TRANSFORMING' })
-      .eq('id', transactionId);
+    await updateById('adapt_transaction_logs', transactionId, { status: 'TRANSFORMING' });
 
     console.log(`[System (Internal)] Transaction ${transactionId} → TRANSFORMING`);
 
@@ -216,7 +209,7 @@ export async function POST(request: NextRequest) {
           transformResult = { success: true, data: fallbackData, error: null, usedModel: 'TS Algorithmic Mapper (Go offline)' };
           transformEngine = 'Algorithm';
         } catch (fallbackErr) {
-          await supabaseAdmin.from('adapt_transaction_logs').update({ status: 'QUARANTINED', transform_engine: 'Algorithm', error_message: `Algorithm crashed: ${fallbackErr}` }).eq('id', transactionId);
+          await updateById('adapt_transaction_logs', transactionId, { status: 'QUARANTINED', transform_engine: 'Algorithm', error_message: `Algorithm crashed: ${fallbackErr}` });
           return NextResponse.json({ success: false, transaction_id: transactionId, status: 'QUARANTINED', message: 'Transformation failed' }, { status: 422 });
         }
       }
@@ -232,10 +225,7 @@ export async function POST(request: NextRequest) {
           transformResult = { success: true, data: fallbackData, error: null, usedModel: 'Algorithmic Fallback Mapper' };
           transformEngine = 'Algorithm';
         } catch (fallbackErr) {
-          await supabaseAdmin
-            .from('adapt_transaction_logs')
-            .update({ status: 'QUARANTINED', transform_engine: 'AI', error_message: `AI failed and fallback crashed: ${fallbackErr}` })
-            .eq('id', transactionId);
+          await updateById('adapt_transaction_logs', transactionId, { status: 'QUARANTINED', transform_engine: 'AI', error_message: `AI failed and fallback crashed: ${fallbackErr}` });
           console.error(`[System (Internal)] Transaction ${transactionId} QUARANTINED (Fallback failed)`);
           return NextResponse.json({ success: false, transaction_id: transactionId, status: 'QUARANTINED', message: 'Transformation failed entirely' }, { status: 422 });
         }
@@ -247,15 +237,12 @@ export async function POST(request: NextRequest) {
 
     if (!validation.valid) {
       const errorMsg = `Validation errors: ${validation.errors.join('; ')}`;
-      await supabaseAdmin
-        .from('adapt_transaction_logs')
-        .update({
+      await updateById('adapt_transaction_logs', transactionId, {
           status: 'QUARANTINED',
           transformed_payload: transformResult.data,
           transform_engine: transformEngine,
           error_message: errorMsg,
-        })
-        .eq('id', transactionId);
+        });
 
       console.error(`[System (Internal)] Transaction ${transactionId} QUARANTINED: ${errorMsg}`);
 
@@ -317,17 +304,14 @@ export async function POST(request: NextRequest) {
       console.warn(`[External Microservice (ADAPT)] Forward to ${destination_system} failed: ${forwardError}`);
     }
 
-    // --- 7. Update Supabase with final status ---
+    // --- 7. Update MongoDB with final status ---
     const finalStatus = 'SUCCESS';
-    await supabaseAdmin
-      .from('adapt_transaction_logs')
-      .update({
+    await updateById('adapt_transaction_logs', transactionId, {
         status: finalStatus,
         transformed_payload: transformResult.data,
         transform_engine: transformEngine,
         error_message: forwardSuccess ? null : `Forwarding note: ${forwardError}`,
-      })
-      .eq('id', transactionId);
+      });
 
     console.log(`[System (Internal)] Transaction ${transactionId} → ${finalStatus} (model: ${transformResult.usedModel})`);
 

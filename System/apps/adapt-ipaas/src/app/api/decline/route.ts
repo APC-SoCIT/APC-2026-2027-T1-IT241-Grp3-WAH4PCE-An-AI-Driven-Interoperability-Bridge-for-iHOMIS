@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { updateById } from '@/lib/mongodb';
 
 const WAH_API_URL = (
   process.env.WAH_API_URL ||
@@ -34,16 +34,12 @@ export async function POST(request: NextRequest) {
 
     // Update the existing transaction to QUARANTINED (declined)
     if (ipaas_transaction_id) {
-      const { data, error } = await supabaseAdmin
-        .from('adapt_transaction_logs')
-        .update({
-          status: 'QUARANTINED',
-          error_message: message || 'Request declined by source organization',
-        })
-        .eq('id', ipaas_transaction_id)
-        .select();
+      const updated = await updateById('adapt_transaction_logs', ipaas_transaction_id, {
+        status: 'QUARANTINED',
+        error_message: message || 'Request declined by source organization',
+      });
 
-      if (error || !data || data.length === 0) {
+      if (!updated) {
         return NextResponse.json({ success: false, message: 'Transaction record not found' }, { status: 404 });
       }
 

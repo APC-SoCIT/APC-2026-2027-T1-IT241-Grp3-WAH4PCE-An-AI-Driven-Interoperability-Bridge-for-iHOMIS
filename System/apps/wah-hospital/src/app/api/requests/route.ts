@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('wah_incoming_requests')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const col = await getCollection('wah_incoming_requests');
+    const data = await col.find({}, { projection: { _id: 0 } }).sort({ created_at: -1 }).toArray();
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[WAH Requests] GET Error:', error);
@@ -23,25 +19,16 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { request_id, requesting_org, requesting_org_id, destination_format, philhealth_no, patient_name, ipaas_transaction_id } = body;
 
-    const { data, error } = await supabaseAdmin
-      .from('wah_incoming_requests')
-      .insert({
-        request_id: request_id || null,
-        requesting_org,
-        requesting_org_id: requesting_org_id || null,
-        destination_format: destination_format || 'HL7V2',
-        philhealth_no: philhealth_no || null,
-        patient_name: patient_name || null,
-        ipaas_transaction_id: ipaas_transaction_id || null,
-        status: 'PENDING',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('[WAH Requests] DB insert error:', error);
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
-    }
+    const data = await insertDoc('wah_incoming_requests', {
+      request_id: request_id || null,
+      requesting_org,
+      requesting_org_id: requesting_org_id || null,
+      destination_format: destination_format || 'HL7V2',
+      philhealth_no: philhealth_no || null,
+      patient_name: patient_name || null,
+      ipaas_transaction_id: ipaas_transaction_id || null,
+      status: 'PENDING',
+    });
 
     return NextResponse.json({ success: true, message: 'Request logged successfully', data });
   } catch (error) {
@@ -58,18 +45,12 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing id or status' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('wah_incoming_requests')
-      .update({ status })
-      .eq('id', id)
-      .select()
-      .single();
+    const data = await updateById('wah_incoming_requests', id, { status });
 
-    if (error) {
-      console.error('[WAH Requests] DB update error:', error);
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    if (!data) {
+      return NextResponse.json({ success: false, message: 'Request not found' }, { status: 404 });
     }
-    
+
     return NextResponse.json({ success: true, message: 'Request updated', data });
   } catch (error) {
     console.error('[WAH Requests] PUT Error:', error);

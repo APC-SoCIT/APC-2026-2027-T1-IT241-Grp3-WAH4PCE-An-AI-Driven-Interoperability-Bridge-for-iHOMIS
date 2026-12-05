@@ -61,7 +61,13 @@ if (-not (Test-Path $EnvProdPath)) {
 
     $lines = Get-Content $EnvLocalPath | ForEach-Object {
       if ($_ -match "^(IHOMIS_WEBHOOK_URL|WAH_WEBHOOK_URL)=") { "# $_ (disabled for production fallback)" }
+      elseif ($_ -match "^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY)=") { "# $_ (Supabase removed - using MongoDB)" }
       else { $_ }
+    }
+    if (-not ($lines | Where-Object { $_ -match "^MONGODB_URI=" })) {
+      $lines += ""
+      $lines += "MONGODB_URI=mongodb://mongo:27017"
+      $lines += "MONGODB_DB_NAME=adapt_ipaas"
     }
     $lines += ""
     $lines += "JWT_SECRET=$jwtSecret"

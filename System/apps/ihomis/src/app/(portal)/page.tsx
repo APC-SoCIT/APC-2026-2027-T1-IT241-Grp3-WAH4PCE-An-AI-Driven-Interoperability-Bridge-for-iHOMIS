@@ -1,25 +1,28 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 
 export default function Dashboard() {
   const [stats, setStats] = useState({ total: 0, sent: 0, received: 0, pending: 0 });
 
   useEffect(() => {
-    fetchStats();
+    let cancelled = false;
+    fetch('/api/patients', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        const patients: { status: string }[] | undefined = json?.success ? json.data : undefined;
+        if (cancelled || !patients) return;
+        setStats({
+          total: patients.length,
+          sent: patients.filter((p) => p.status === 'SENT').length,
+          received: patients.filter((p) => p.status === 'RECEIVED').length,
+          pending: patients.filter((p) => ['SAVED', 'QUEUED'].includes(p.status)).length,
+        });
+      })
+      .catch((err) => console.error('[iHOMIS Dashboard] Failed to load stats:', err));
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const fetchStats = async () => {
-    const { data: patients } = await supabase.from('ihomis_patients').select('status');
-    if (patients) {
-      setStats({
-        total: patients.length,
-        sent: patients.filter((p: { status: string }) => p.status === 'SENT').length,
-        received: patients.filter((p: { status: string }) => p.status === 'RECEIVED').length,
-        pending: patients.filter((p: { status: string }) => ['SAVED', 'QUEUED'].includes(p.status)).length,
-      });
-    }
-  };
 
   return (
     <>

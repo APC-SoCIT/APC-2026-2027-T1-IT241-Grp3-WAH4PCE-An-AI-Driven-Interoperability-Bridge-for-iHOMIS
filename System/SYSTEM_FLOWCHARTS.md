@@ -33,13 +33,13 @@
 ```mermaid
 flowchart LR
     subgraph IHOMIS["🏛️ iHOMIS (DOH System)<br/>Port 3001"]
-        I_DB[(Supabase #1<br/>ihomis_patients)]
+        I_DB[(MongoDB: ihomis<br/>ihomis_patients)]
         I_APP[Next.js App]
         I_APP --> I_DB
     end
 
     subgraph IPAAS["🔀 ADAPT iPaaS (Middleware)<br/>Port 3000"]
-        IP_DB[(Supabase #3<br/>adapt_transaction_logs)]
+        IP_DB[(MongoDB: adapt_ipaas<br/>adapt_transaction_logs)]
         IP_AI[/Gemma 4 9B Engine/]
         IP_VAL{Validator}
         IP_APP[Next.js App]
@@ -49,7 +49,7 @@ flowchart LR
     end
 
     subgraph WAH["🏥 WAH Hospital<br/>Port 3002"]
-        W_DB[(Supabase #2<br/>wah_patients)]
+        W_DB[(MongoDB: wah_hospital<br/>wah_patients)]
         W_APP[Next.js App]
         W_APP --> W_DB
     end
@@ -552,7 +552,7 @@ flowchart TD
     B --> F["📡 Webhook delivery failed<br/>(destination hospital is down)"]
     F --> F1["iPaaS: still SUCCESS<br/>(data was transformed correctly)<br/>Forwarding note logged<br/>Hospital: SENT"]
 
-    B --> G["💾 Database error<br/>(Supabase unreachable)"]
+    B --> G["💾 Database error<br/>(MongoDB unreachable)"]
     G --> G1["HTTP 500<br/>Error logged to console<br/>JSON error response returned"]
 
     B --> H["🌐 iPaaS unreachable<br/>(middleware is down)"]
@@ -577,7 +577,7 @@ flowchart TD
 | Validation failed | Output missing required fields | AI prompt might need adjustment; try re-sending |
 | No consent | Blocked before any processing | Doctor edits record → checks consent → re-queues |
 | Webhook down | Data transformed but not delivered | Data is still in iPaaS logs; destination hospital needs to come back online |
-| Database down | All operations fail with 500 | Check Supabase project status (may be paused on free tier) |
+| Database down | All operations fail with 500 | Check the MongoDB container (`docker compose ps mongo`) or Atlas cluster status |
 | iPaaS down | Hospital can't send | Start the iPaaS dev server; records stay queued |
 
 ---
@@ -643,15 +643,15 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    subgraph SB1["☁️ Supabase Project #1"]
+    subgraph SB1["🗄️ MongoDB database: ihomis"]
         DB1[("ihomis_patients<br/>─────────────<br/>id (UUID)<br/>patient_name<br/>philhealth_no<br/>sex, dob<br/>diagnosis_code/desc<br/>priority<br/>hl7v2_payload (JSONB)<br/>raw_source_payload (JSONB)<br/>consent_signed<br/>rejection_reason<br/>status, source<br/>created_at")]
     end
 
-    subgraph SB2["☁️ Supabase Project #2"]
+    subgraph SB2["🗄️ MongoDB database: wah_hospital"]
         DB2[("wah_patients<br/>─────────────<br/>id (UUID)<br/>patient_name<br/>philhealth_no<br/>gender, birth_date<br/>diagnosis_code/display<br/>fhir_bundle (JSONB)<br/>raw_source_payload (JSONB)<br/>consent_signed<br/>rejection_reason<br/>status, source<br/>created_at")]
     end
 
-    subgraph SB3["☁️ Supabase Project #3"]
+    subgraph SB3["🗄️ MongoDB database: adapt_ipaas"]
         DB3[("adapt_transaction_logs<br/>─────────────<br/>id (UUID)<br/>source_system<br/>destination_system<br/>raw_payload (JSONB)<br/>transformed_payload (JSONB)<br/>status<br/>error_message<br/>validation_errors (JSONB)<br/>created_at")]
     end
 

@@ -18,7 +18,7 @@ fi
 
 if [ ! -f "$ENV_PROD" ]; then
   cp "${SYSTEM_DIR}/apps/adapt-ipaas/.env.production.example" "$ENV_PROD"
-  echo "Created $ENV_PROD — fill in your Supabase/AI keys and re-run this script."
+  echo "Created $ENV_PROD — review MONGODB_URI (default: bundled mongo container) + AI keys and re-run this script."
   exit 1
 fi
 

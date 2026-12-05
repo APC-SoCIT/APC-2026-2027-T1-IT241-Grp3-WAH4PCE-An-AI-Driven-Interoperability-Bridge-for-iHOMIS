@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,15 +8,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('ihomis_incoming_requests')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('[iHOMIS Incoming] GET error:', error);
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
-    }
+    const col = await getCollection('ihomis_incoming_requests');
+    const data = await col.find({}, { projection: { _id: 0 } }).sort({ created_at: -1 }).toArray();
 
     return NextResponse.json({ success: true, data });
   } catch (error) {
@@ -37,24 +30,16 @@ export async function POST(request: NextRequest) {
     console.log(`[iHOMIS Incoming] ${requesting_system || 'WAH'} requesting data (PhilHealth: ${philhealth_no || 'N/A'}, Name: ${patient_name || 'N/A'})`);
 
     // Save the request as PENDING for iHOMIS staff to review
-    const { data: newRequest, error } = await supabaseAdmin
-      .from('ihomis_incoming_requests')
-      .insert({
-        requesting_system: requesting_system || 'WAH',
-        request_id: request_id || null,
-        philhealth_no: philhealth_no || null,
-        patient_name: patient_name || null,
-        request_reason: request_reason || null,
-        ipaas_transaction_id: ipaas_transaction_id || null,
-        status: 'PENDING',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('[iHOMIS Incoming] DB insert error:', error);
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
-    }
+    const newRequest = await insertDoc<{ id: string }>('ihomis_incoming_requests', {
+      requesting_system: requesting_system || 'WAH',
+      request_id: request_id || null,
+      philhealth_no: philhealth_no || null,
+      patient_name: patient_name || null,
+      request_reason: request_reason || null,
+      ipaas_transaction_id: ipaas_transaction_id || null,
+      status: 'PENDING',
+      error_message: null,
+    });
 
     console.log(`[iHOMIS Incoming] Saved request ${newRequest.id} as PENDING`);
 
@@ -81,13 +66,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing id or status' }, { status: 400 });
     }
 
-    const { error } = await supabaseAdmin
-      .from('ihomis_incoming_requests')
-      .update({ status, error_message: error_message || null })
-      .eq('id', id);
-
-    if (error) {
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const updated = await updateById('ihomis_incoming_requests', id, { status, error_message: error_message || null });
+    if (!updated) {
+      return NextResponse.json({ success: false, message: 'Request not found' }, { status: 404 });
     }
 
     return NextResponse.json({ success: true, message: 'Request updated' });

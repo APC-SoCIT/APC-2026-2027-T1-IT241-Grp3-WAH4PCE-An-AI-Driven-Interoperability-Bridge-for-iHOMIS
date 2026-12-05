@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { insertDoc, updateById } from '@/lib/mongodb';
 
 const WAH_API_URL = (
   process.env.WAH_API_URL ||
@@ -48,18 +48,15 @@ export async function POST(request: NextRequest) {
     console.log(`[External Microservice (ADAPT)] ${requesting_org} requesting data from ${isWAHRequesting ? target_org : 'WAH'} (PhilHealth: ${philhealth_no || 'N/A'}, Name: ${patient_name || 'N/A'})`);
 
     // --- Log in iPaaS transaction table as PENDING ---
-    const { data: txRecord } = await supabaseAdmin
-      .from('adapt_transaction_logs')
-      .insert({
+    const txRecord = await insertDoc<{ id: string }>('adapt_transaction_logs', {
         source_system: sourceSystem,
         destination_system: destSystem,
         source_format: srcFormat,
         destination_format: dstFormat,
         raw_payload: { request_id, philhealth_no, patient_name, direction: isWAHRequesting ? 'wah_to_ihomis' : 'ihomis_to_wah' },
         status: 'PENDING',
-      })
-      .select()
-      .single();
+        version_etag: 1,
+    });
 
     console.log(`[System (Internal)] Created transaction ${txRecord?.id} as PENDING`);
 
@@ -82,10 +79,7 @@ export async function POST(request: NextRequest) {
 
         if (!portalRes.ok) {
           if (txRecord) {
-            await supabaseAdmin
-              .from('adapt_transaction_logs')
-              .update({ status: 'QUARANTINED', error_message: 'Portal returned an error when receiving the request' })
-              .eq('id', txRecord.id);
+            await updateById('adapt_transaction_logs', txRecord.id, { status: 'QUARANTINED', error_message: 'Portal returned an error when receiving the request' });
           }
           throw new Error('Portal returned an error');
         }
@@ -98,10 +92,7 @@ export async function POST(request: NextRequest) {
       } catch (err) {
         console.error('[External Microservice (ADAPT)] Failed to forward to Portal:', err);
         if (txRecord) {
-          await supabaseAdmin
-            .from('adapt_transaction_logs')
-            .update({ status: 'QUARANTINED', error_message: 'Failed to forward request to Portal' })
-            .eq('id', txRecord.id);
+          await updateById('adapt_transaction_logs', txRecord.id, { status: 'QUARANTINED', error_message: 'Failed to forward request to Portal' });
         }
         return NextResponse.json({
           success: false,
@@ -129,10 +120,7 @@ export async function POST(request: NextRequest) {
 
         if (!wahRes.ok) {
           if (txRecord) {
-            await supabaseAdmin
-              .from('adapt_transaction_logs')
-              .update({ status: 'QUARANTINED', error_message: 'WAH returned an error when receiving the request' })
-              .eq('id', txRecord.id);
+            await updateById('adapt_transaction_logs', txRecord.id, { status: 'QUARANTINED', error_message: 'WAH returned an error when receiving the request' });
           }
           throw new Error('WAH returned an error');
         }
@@ -145,10 +133,7 @@ export async function POST(request: NextRequest) {
       } catch (err) {
         console.error('[External Microservice (ADAPT)] Failed to forward to WAH:', err);
         if (txRecord) {
-          await supabaseAdmin
-            .from('adapt_transaction_logs')
-            .update({ status: 'QUARANTINED', error_message: 'Failed to forward request to WAH' })
-            .eq('id', txRecord.id);
+          await updateById('adapt_transaction_logs', txRecord.id, { status: 'QUARANTINED', error_message: 'Failed to forward request to WAH' });
         }
         return NextResponse.json({
           success: false,

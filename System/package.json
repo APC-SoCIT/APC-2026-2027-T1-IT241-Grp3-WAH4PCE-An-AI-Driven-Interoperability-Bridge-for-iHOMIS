@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "dev:ipaas": "turbo run dev --filter=adapt-ipaas",
-    "dev:ihomis": "turbo run dev --filter=ihomis",
+    "dev:ihomis": "turbo run dev --filter=org-portal",
     "dev:wah": "turbo run dev --filter=wah-hospital",
     "build": "turbo run build",
     "lint": "turbo run lint"

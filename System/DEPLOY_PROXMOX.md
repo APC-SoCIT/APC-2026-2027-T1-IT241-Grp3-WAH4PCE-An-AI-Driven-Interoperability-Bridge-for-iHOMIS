@@ -36,7 +36,7 @@ mkdir -p /opt/adapt-ipaas
 git clone https://github.com/APC-SoCIT/APC-2026-2027-T1-IT241-Grp3-WAH4PCE-An-AI-Driven-Interoperability-Bridge-for-iHOMIS.git /opt/adapt-ipaas
 cd /opt/adapt-ipaas/System
 cp apps/adapt-ipaas/.env.production.example apps/adapt-ipaas/.env.production
-nano apps/adapt-ipaas/.env.production   # paste Supabase, Gemini, Groq keys + JWT_SECRET
+nano apps/adapt-ipaas/.env.production   # set MONGODB_URI (default: bundled mongo container), Gemini/Groq keys + JWT_SECRET
 bash scripts/deploy-vm.sh
 ```
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { findOneDoc } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 
@@ -50,11 +50,10 @@ export async function POST(request: Request) {
     }
 
     // Find the user by email (or username, we can allow both)
-    const { data: user } = await supabaseAdmin
-      .from('app_users')
-      .select('*')
-      .or(`email.eq.${email},username.eq.${email}`)
-      .single();
+    const user = await findOneDoc<{ id: string; username: string; email: string; name: string; password_hash: string }>(
+      'app_users',
+      { $or: [{ email: trimmedIdentifier }, { username: trimmedIdentifier }] }
+    );
 
     if (!user) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });

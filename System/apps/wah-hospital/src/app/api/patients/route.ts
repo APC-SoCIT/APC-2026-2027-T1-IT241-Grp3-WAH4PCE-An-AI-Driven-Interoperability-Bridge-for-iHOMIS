@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 
 /**
  * GET /api/patients — Fetch patient records
@@ -14,17 +14,18 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status');
     const id = searchParams.get('id');
 
+    const col = await getCollection('wah_patients');
+
     if (id) {
-      const { data, error } = await supabaseAdmin.from('wah_patients').select('*').eq('id', id).single();
-      if (error) return NextResponse.json({ success: false, message: error.message }, { status: 404 });
+      const data = await col.findOne({ id }, { projection: { _id: 0 } });
+      if (!data) return NextResponse.json({ success: false, message: 'Record not found' }, { status: 404 });
       return NextResponse.json({ success: true, data });
     }
 
-    let query = supabaseAdmin.from('wah_patients').select('*').order('created_at', { ascending: false });
-    if (source) query = query.eq('source', source);
-    if (status) query = query.eq('status', status);
-    const { data, error } = await query;
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const filter: Record<string, string> = {};
+    if (source) filter.source = source;
+    if (status) filter.status = status;
+    const data = await col.find(filter, { projection: { _id: 0 } }).sort({ created_at: -1 }).toArray();
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[WAH API] Error:', error);
@@ -35,22 +36,20 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { data, error } = await supabaseAdmin
-      .from('wah_patients')
-      .insert({
-        patient_name: body.patient_name,
-        philhealth_no: body.philhealth_no,
-        gender: body.gender,
-        birth_date: body.birth_date || null,
-        diagnosis_code: body.diagnosis_code,
-        diagnosis_display: body.diagnosis_display,
-        fhir_bundle: body.fhir_bundle,
-        consent_signed: body.consent_signed ?? false,
-        status: 'SAVED',
-        source: 'LOCAL',
-      })
-      .select().single();
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const data = await insertDoc<{ id: string }>('wah_patients', {
+      patient_name: body.patient_name,
+      philhealth_no: body.philhealth_no,
+      gender: body.gender,
+      birth_date: body.birth_date || null,
+      diagnosis_code: body.diagnosis_code,
+      diagnosis_display: body.diagnosis_display,
+      fhir_bundle: body.fhir_bundle,
+      raw_source_payload: null,
+      consent_signed: body.consent_signed ?? false,
+      status: 'SAVED',
+      source: 'LOCAL',
+      rejection_reason: null,
+    });
     console.log(`[WAH] FHIR record saved: ${data.id}`);
     return NextResponse.json({ success: true, data, message: 'FHIR record saved' });
   } catch (error) {
@@ -77,8 +76,8 @@ export async function PUT(request: NextRequest) {
     if (updates.consent_signed !== undefined) updateData.consent_signed = updates.consent_signed;
     if (updates.rejection_reason !== undefined) updateData.rejection_reason = updates.rejection_reason;
 
-    const { data, error } = await supabaseAdmin.from('wah_patients').update(updateData).eq('id', id).select().single();
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const data = await updateById('wah_patients', id, updateData);
+    if (!data) return NextResponse.json({ success: false, message: 'Record not found' }, { status: 404 });
     return NextResponse.json({ success: true, data, message: 'Record updated' });
   } catch (error) {
     console.error('[WAH Update] Error:', error);
@@ -92,8 +91,8 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, message: 'id is required' }, { status: 400 });
 
-    const { error } = await supabaseAdmin.from('wah_patients').delete().eq('id', id);
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const col = await getCollection('wah_patients');
+    await col.deleteOne({ id });
     console.log(`[WAH] Record deleted: ${id}`);
     return NextResponse.json({ success: true, message: 'Record deleted' });
   } catch (error) {

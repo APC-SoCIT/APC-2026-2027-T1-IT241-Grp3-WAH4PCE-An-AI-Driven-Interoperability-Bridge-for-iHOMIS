@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { insertDoc, updateById } from '@/lib/mongodb';
 
 /**
  * POST /api/webhook — Receives FHIR bundles from ADAPT iPaaS
- * Saves directly to WAH's own Supabase database
+ * Saves directly to WAH's own MongoDB database
  */
 export async function POST(request: NextRequest) {
   try {
@@ -12,17 +12,20 @@ export async function POST(request: NextRequest) {
 
     console.log(`[WAH Webhook] Received from ${source_system}, tx: ${transaction_id}, reqId: ${request_id || 'none'}, status: ${status || 'RECEIVED'}`);
 
-    // If this is a decline notification, update the request in Supabase
+    // If this is a decline notification, update the request in MongoDB
     if (status === 'DECLINED' && request_id) {
-      const { error } = await supabaseAdmin
-        .from('wah_outbound_requests')
-        .update({ status: 'DECLINED', error_message: payload?.message || 'Declined by organization' })
-        .eq('id', request_id);
-      
-      if (error) {
+      try {
+        const updated = await updateById('wah_outbound_requests', request_id, {
+          status: 'DECLINED',
+          error_message: payload?.message || 'Declined by organization',
+        });
+        if (updated) {
+          console.log(`[WAH Webhook] Request ${request_id} was DECLINED.`);
+        } else {
+          console.error('Failed to update wah_outbound_requests on decline: request not found');
+        }
+      } catch (error) {
         console.error('Failed to update wah_outbound_requests on decline:', error);
-      } else {
-        console.log(`[WAH Webhook] Request ${request_id} was DECLINED.`);
       }
       return NextResponse.json({ success: true, message: 'Decline recorded' });
     }
@@ -60,9 +63,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('wah_patients')
-      .insert({
+    let data: { id: string };
+    try {
+      data = await insertDoc<{ id: string }>('wah_patients', {
         patient_name: patientName,
         philhealth_no: philhealthNo,
         gender,
@@ -71,31 +74,37 @@ export async function POST(request: NextRequest) {
         diagnosis_display: diagDisplay,
         fhir_bundle: payload,
         raw_source_payload: raw_source_payload || null,
+        consent_signed: false,
         status: 'RECEIVED',
         source: 'RECEIVED',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('[WAH Webhook] DB save error:', JSON.stringify(error, null, 2));
+        rejection_reason: null,
+      });
+    } catch (error) {
+      console.error('[WAH Webhook] DB save error:', error);
       console.error('[WAH Webhook] Attempted insert:', JSON.stringify({
         patient_name: patientName, philhealth_no: philhealthNo, gender, birth_date: birthDate,
         diagnosis_code: diagCode, diagnosis_display: diagDisplay, status: 'RECEIVED', source: 'RECEIVED',
       }, null, 2));
-      return NextResponse.json({ success: false, message: error.message || 'Database error', code: error.code }, { status: 500 });
+      return NextResponse.json(
+        {
+          success: false,
+          message: error instanceof Error ? error.message : 'Database error',
+          code: (error as { code?: number })?.code,
+        },
+        { status: 500 }
+      );
     }
 
     if (request_id) {
-      const { error: updateError } = await supabaseAdmin
-        .from('wah_outbound_requests')
-        .update({ status: 'COMPLETED' })
-        .eq('id', request_id);
-      
-      if (updateError) {
+      try {
+        const updated = await updateById('wah_outbound_requests', request_id, { status: 'COMPLETED' });
+        if (updated) {
+          console.log(`[WAH Webhook] Request ${request_id} was COMPLETED.`);
+        } else {
+          console.error('Failed to update wah_outbound_requests on success: request not found');
+        }
+      } catch (updateError) {
         console.error('Failed to update wah_outbound_requests on success:', updateError);
-      } else {
-        console.log(`[WAH Webhook] Request ${request_id} was COMPLETED.`);
       }
     }
 

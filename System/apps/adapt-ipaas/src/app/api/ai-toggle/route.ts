@@ -1,23 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { findOneDoc, updateDoc } from '@/lib/mongodb';
 
 /**
  * GET /api/ai-toggle
  * Returns the current AI enabled/disabled state from the settings table.
  */
 export async function GET() {
-  const { data, error } = await supabaseAdmin
-    .from('adapt_settings')
-    .select('value')
-    .eq('key', 'ai_enabled')
-    .single();
-
-  if (error || !data) {
-    // Default to AI enabled if no setting exists
+  try {
+    const data = await findOneDoc<{ value: string }>('adapt_settings', { key: 'ai_enabled' });
+    if (!data) {
+      // Default to AI enabled if no setting exists
+      return NextResponse.json({ ai_enabled: true });
+    }
+    return NextResponse.json({ ai_enabled: data.value === 'true' });
+  } catch {
     return NextResponse.json({ ai_enabled: true });
   }
-
-  return NextResponse.json({ ai_enabled: data.value === 'true' });
 }
 
 /**
@@ -28,16 +26,14 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const { ai_enabled } = await request.json();
 
-  const { error } = await supabaseAdmin
-    .from('adapt_settings')
-    .upsert(
-      { key: 'ai_enabled', value: String(ai_enabled) },
-      { onConflict: 'key' }
-    );
-
-  if (error) {
+  try {
+    await updateDoc('adapt_settings', { key: 'ai_enabled' }, { value: String(ai_enabled) }, { upsert: true });
+  } catch (error) {
     console.error('[AI Toggle] Failed to save setting:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : 'Failed to save setting' },
+      { status: 500 }
+    );
   }
 
   console.log(`[AI Toggle] AI transformation is now ${ai_enabled ? 'ENABLED' : 'DISABLED (Go Algorithm Mode)'}`);

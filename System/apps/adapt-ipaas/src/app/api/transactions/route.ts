@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,29 +16,20 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
 
-    let query = supabaseAdmin
-      .from('adapt_transaction_logs')
-      .select('*', { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+    const filter: Record<string, string> = {};
+    if (status) filter.status = status;
+    if (source) filter.source_system = source;
 
-    if (status) {
-      query = query.eq('status', status);
-    }
-
-    if (source) {
-      query = query.eq('source_system', source);
-    }
-
-    const { data, error, count } = await query;
-
-    if (error) {
-      console.error('[iPaaS Transactions] Query error:', error);
-      return NextResponse.json(
-        { success: false, message: error.message },
-        { status: 500 }
-      );
-    }
+    const col = await getCollection('adapt_transaction_logs');
+    const [data, count] = await Promise.all([
+      col
+        .find(filter, { projection: { _id: 0 } })
+        .sort({ created_at: -1 })
+        .skip(Math.max(0, offset))
+        .limit(Math.max(0, limit))
+        .toArray(),
+      col.countDocuments(filter),
+    ]);
 
     return NextResponse.json({
       success: true,

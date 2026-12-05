@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, escapeRegex } from '@/lib/mongodb';
 
 /**
  * GET /api/patients/search
@@ -15,17 +15,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'PhilHealth number or Name is required' }, { status: 400 });
     }
 
-    let query = supabaseAdmin.from('wah_patients').select('*');
+    const filter = philhealth_no
+      ? { philhealth_no }
+      : { patient_name: { $regex: escapeRegex(name as string), $options: 'i' } };
 
-    if (philhealth_no) {
-      query = query.eq('philhealth_no', philhealth_no);
-    } else if (name) {
-      query = query.ilike('patient_name', `%${name}%`);
-    }
+    const col = await getCollection('wah_patients');
+    const record = await col.findOne(filter, { projection: { _id: 0 } });
 
-    const { data: record, error } = await query.limit(1).single();
-
-    if (error || !record) {
+    if (!record) {
       return NextResponse.json({ success: false, message: 'Patient not found' }, { status: 404 });
     }
 

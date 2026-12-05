@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection, insertDoc, updateById } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,12 +14,8 @@ const IPAAS_URL = rawIpaasUrl.replace(/\/+$/, '');
 
 export async function GET() {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('wah_outbound_requests')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    const col = await getCollection('wah_outbound_requests');
+    const data = await col.find({}, { projection: { _id: 0 } }).sort({ created_at: -1 }).toArray();
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[WAH Outbound Requests] GET Error:', error);
@@ -37,9 +33,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Create a PENDING request in WAH database
-    const { data: newRequest, error: dbError } = await supabaseAdmin
-      .from('wah_outbound_requests')
-      .insert({
+    let newRequest: { id: string };
+    try {
+      newRequest = await insertDoc<{ id: string }>('wah_outbound_requests', {
         target_org,
         target_org_id: target_org_id || null,
         destination_format: destination_format || 'FHIR_R4',
@@ -47,11 +43,10 @@ export async function POST(request: NextRequest) {
         patient_name: patient_name || null,
         request_reason: request_reason || null,
         status: 'PENDING',
-      })
-      .select()
-      .single();
-
-    if (dbError) {
+        error_message: null,
+        request_id: null,
+      });
+    } catch (dbError) {
       console.error('[WAH Outbound Requests] DB error:', dbError);
       return NextResponse.json({ success: false, message: 'Database error' }, { status: 500 });
     }
@@ -76,19 +71,13 @@ export async function POST(request: NextRequest) {
 
       const ipaasData = await ipaasRes.json();
       if (!ipaasData.success) {
-        await supabaseAdmin
-          .from('wah_outbound_requests')
-          .update({ status: 'FAILED', error_message: ipaasData.message || 'iPaaS rejected the request' })
-          .eq('id', newRequest.id);
+        await updateById('wah_outbound_requests', newRequest.id, { status: 'FAILED', error_message: ipaasData.message || 'iPaaS rejected the request' });
         
         return NextResponse.json({ success: false, message: ipaasData.message || 'iPaaS rejected request' }, { status: 502 });
       }
     } catch (err) {
       console.error('[WAH Outbound Requests] Failed to contact iPaaS:', err);
-      await supabaseAdmin
-        .from('wah_outbound_requests')
-        .update({ status: 'FAILED', error_message: 'Failed to contact iPaaS' })
-        .eq('id', newRequest.id);
+      await updateById('wah_outbound_requests', newRequest.id, { status: 'FAILED', error_message: 'Failed to contact iPaaS' });
       
       return NextResponse.json({ success: false, message: 'Failed to route request via iPaaS' }, { status: 502 });
     }

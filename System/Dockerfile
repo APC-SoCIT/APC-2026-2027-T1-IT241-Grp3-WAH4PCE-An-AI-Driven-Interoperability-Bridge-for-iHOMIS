@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 COPY apps/adapt-ipaas/package.json ./apps/adapt-ipaas/package.json
 COPY apps/ihomis/package.json ./apps/ihomis/package.json
 COPY apps/wah-hospital/package.json ./apps/wah-hospital/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
 
 RUN npm ci
 

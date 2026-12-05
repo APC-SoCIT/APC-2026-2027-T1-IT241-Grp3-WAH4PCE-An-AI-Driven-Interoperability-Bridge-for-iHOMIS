@@ -18,7 +18,7 @@ export default function WAHDashboard() {
           </div>
           <div className="wah-card p-5" style={{ borderLeft: '3px solid var(--color-success)' }}>
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Database</p>
-            <p className="text-base font-semibold mt-1">Supabase</p>
+            <p className="text-base font-semibold mt-1">MongoDB</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Dedicated WAH instance</p>
           </div>
           <div className="wah-card p-5" style={{ borderLeft: '3px solid #8b5cf6' }}>

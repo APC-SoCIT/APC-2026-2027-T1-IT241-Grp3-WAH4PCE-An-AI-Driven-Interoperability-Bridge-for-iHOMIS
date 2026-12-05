@@ -1,0 +1,9 @@
+{
+  "name": "@adapt/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Placeholder workspace: apps reference @adapt/shared but the package was never committed.",
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

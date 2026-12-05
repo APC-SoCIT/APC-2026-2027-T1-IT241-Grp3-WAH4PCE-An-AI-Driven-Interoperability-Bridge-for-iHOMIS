@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getCollection } from '@/lib/mongodb';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,33 +10,35 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   try {
-    // Fetch all counts in parallel
-    const [totalRes, successRes, pendingRes, quarantinedRes, transformingRes, toWahRes, fromWahRes] =
-      await Promise.all([
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('status', 'SUCCESS'),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('status', 'PENDING'),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('status', 'QUARANTINED'),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('status', 'TRANSFORMING'),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('destination_system', 'WAH'),
-        supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('source_system', 'WAH'),
-      ]);
+    const col = await getCollection('adapt_transaction_logs');
+    const [facet] = await col
+      .aggregate<Record<string, { n: number }[]>>([
+        {
+          $facet: {
+            total: [{ $count: 'n' }],
+            success: [{ $match: { status: 'SUCCESS' } }, { $count: 'n' }],
+            pending: [{ $match: { status: 'PENDING' } }, { $count: 'n' }],
+            quarantined: [{ $match: { status: 'QUARANTINED' } }, { $count: 'n' }],
+            transforming: [{ $match: { status: 'TRANSFORMING' } }, { $count: 'n' }],
+            toWah: [{ $match: { destination_system: 'WAH' } }, { $count: 'n' }],
+            fromWah: [{ $match: { source_system: 'WAH' } }, { $count: 'n' }],
+            hl7v2: [{ $match: { source_format: 'HL7V2' } }, { $count: 'n' }],
+            fhir: [{ $match: { source_format: 'FHIR_R4' } }, { $count: 'n' }],
+          },
+        },
+      ])
+      .toArray();
+    const count = (k: string) => facet?.[k]?.[0]?.n ?? 0;
 
-    const total = totalRes.count || 0;
-    const success = successRes.count || 0;
-    const pending = pendingRes.count || 0;
-    const quarantined = quarantinedRes.count || 0;
-    const transforming = transformingRes.count || 0;
-    const toWah = toWahRes.count || 0;
-    const fromWah = fromWahRes.count || 0;
+    const total = count('total');
+    const success = count('success');
+    const pending = count('pending');
+    const quarantined = count('quarantined');
+    const transforming = count('transforming');
+    const toWah = count('toWah');
+    const fromWah = count('fromWah');
 
     const successRate = total > 0 ? Number(((success / total) * 100).toFixed(1)) : 0;
-
-    // Fetch format-specific stats
-    const [hl7v2Res, fhirRes] = await Promise.all([
-      supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('source_format', 'HL7V2'),
-      supabaseAdmin.from('adapt_transaction_logs').select('*', { count: 'exact', head: true }).eq('source_format', 'FHIR_R4'),
-    ]);
 
     return NextResponse.json({
       success: true,
@@ -50,12 +52,9 @@ export async function GET() {
         // Direction stats
         ihomis_to_wah: toWah,
         wah_to_ihomis: fromWah,
-        // Legacy aliases
-        ihomis_to_wah: toWah,
-        wah_to_ihomis: fromWah,
         // Format stats
-        hl7v2_count: hl7v2Res.count || 0,
-        fhir_count: fhirRes.count || 0,
+        hl7v2_count: count('hl7v2'),
+        fhir_count: count('fhir'),
       },
     });
   } catch (error) {

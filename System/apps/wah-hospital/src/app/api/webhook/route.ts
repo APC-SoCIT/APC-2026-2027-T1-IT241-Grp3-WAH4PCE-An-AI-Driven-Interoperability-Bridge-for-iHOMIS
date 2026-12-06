@@ -8,7 +8,7 @@ import { insertDoc, updateById } from '@/lib/mongodb';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { transaction_id, source_system, payload, raw_source_payload, request_id, status } = body;
+    const { transaction_id, source_system, payload, raw_source_payload, request_id, status, consent_signed } = body;
 
     console.log(`[WAH Webhook] Received from ${source_system}, tx: ${transaction_id}, reqId: ${request_id || 'none'}, status: ${status || 'RECEIVED'}`);
 
@@ -74,7 +74,10 @@ export async function POST(request: NextRequest) {
         diagnosis_display: diagDisplay,
         fhir_bundle: payload,
         raw_source_payload: raw_source_payload || null,
-        consent_signed: false,
+        // The iPaaS only forwards after its consent gate passes and says so explicitly.
+        // A direct/unverified POST (no flag) is stored as NOT consented.
+        consent_signed: consent_signed === true,
+        transaction_id: transaction_id || null,
         status: 'RECEIVED',
         source: 'RECEIVED',
         rejection_reason: null,

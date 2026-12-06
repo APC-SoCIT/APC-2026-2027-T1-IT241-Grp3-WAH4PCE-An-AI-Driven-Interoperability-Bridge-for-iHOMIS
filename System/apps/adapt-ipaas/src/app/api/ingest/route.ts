@@ -4,6 +4,7 @@ import { transformWithAI, getTransformDirection } from '@/lib/ai';
 import type { DataFormat } from '@/lib/ai';
 import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
+import { normalizeSystem, directionOf, SYSTEM_WAH } from '@/lib/systems';
 
 /**
  * Check the AI toggle setting from MongoDB.
@@ -57,8 +58,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const {
-      source_system,
-      destination_system,
+      source_system: rawSourceSystem,
+      destination_system: rawDestinationSystem,
       source_format: rawSourceFormat,
       destination_format: rawDestFormat,
       payload,
@@ -67,6 +68,12 @@ export async function POST(request: NextRequest) {
       request_id,
       ipaas_transaction_id
     } = body;
+
+    // Normalize system names so "wah-hospital" / "WAH_HOSPITAL" / "ihomis" / "iHOMIS" all resolve
+    // to the same canonical system before any routing or comparison.
+    const source_system = normalizeSystem(rawSourceSystem);
+    const destination_system = normalizeSystem(rawDestinationSystem);
+    const direction_label = directionOf(source_system, destination_system);
 
     // --- 1. Validate request ---
     if (!source_system || !destination_system || !payload) {
@@ -77,8 +84,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Determine formats (default to legacy behavior if not specified)
-    const sourceFormat: DataFormat = rawSourceFormat || (source_system === 'WAH' ? 'FHIR_R4' : 'HL7V2');
-    const destFormat: DataFormat = rawDestFormat || (destination_system === 'WAH' ? 'FHIR_R4' : 'HL7V2');
+    const sourceFormat: DataFormat = rawSourceFormat || (source_system === SYSTEM_WAH ? 'FHIR_R4' : 'HL7V2');
+    const destFormat: DataFormat = rawDestFormat || (destination_system === SYSTEM_WAH ? 'FHIR_R4' : 'HL7V2');
 
     if (source_system === destination_system) {
       return NextResponse.json(
@@ -106,6 +113,8 @@ export async function POST(request: NextRequest) {
         raw_payload: rawPayloadForDb,
         status: 'QUARANTINED',
         error_message: consentError,
+        consent_signed: false,
+        transfer_direction: direction_label,
         version_etag: 1,
       });
 
@@ -139,6 +148,8 @@ export async function POST(request: NextRequest) {
           $set: {
             raw_payload: rawPayloadForDb,
             status: 'PENDING',
+            consent_signed: true,
+            transfer_direction: direction_label,
             error_message: null,
             ...(hasEtag ? { version_etag: Number(body.version_etag) + 1 } : {}),
             updated_at: new Date(),
@@ -166,6 +177,8 @@ export async function POST(request: NextRequest) {
           destination_format: destFormat,
           raw_payload: rawPayloadForDb,
           status: 'PENDING',
+          consent_signed: true,
+          transfer_direction: direction_label,
           version_etag: 1,
         });
       } catch (insertError) {
@@ -261,7 +274,7 @@ export async function POST(request: NextRequest) {
       // 1. Explicit webhook_url in the request body (for external integrations)
       if (body.webhook_url) return body.webhook_url.replace(/\/+$/, '');
       // 2. Environment variable per system with smart production fallback
-      if (destination_system === 'WAH') {
+      if (destination_system === SYSTEM_WAH) {
         const url =
           process.env.WAH_WEBHOOK_URL ||
           (process.env.VERCEL || process.env.NODE_ENV === 'production'
@@ -292,6 +305,10 @@ export async function POST(request: NextRequest) {
           payload: transformResult.data,
           raw_source_payload: original_json || rawPayloadForDb,
           request_id,
+          // Consent was verified at the gate above; tell the receiver so it does not
+          // have to (wrongly) assume "no consent" for a record the iPaaS already authorized.
+          consent_signed: true,
+          direction: direction_label,
         }),
       });
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateById } from '@/lib/mongodb';
+import { isWAH } from '@/lib/systems';
 
 const WAH_API_URL = (
   process.env.WAH_API_URL ||
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Forward decline notification to the appropriate system
-    if (destination_system === 'WAH') {
+    if (isWAH(destination_system)) {
       // Org declined WAH's request → notify WAH by updating its local outbound request
       // WAH polls its own outbound-requests, so we just update the iPaaS transaction.
       // WAH's request-data page polls and will see the QUARANTINED status.

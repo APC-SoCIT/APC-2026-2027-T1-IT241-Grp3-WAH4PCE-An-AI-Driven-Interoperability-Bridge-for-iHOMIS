@@ -36,13 +36,16 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body || typeof body.fhir_bundle !== 'object' || body.fhir_bundle === null) {
+      return NextResponse.json({ success: false, message: 'fhir_bundle is required' }, { status: 400 });
+    }
     const data = await insertDoc<{ id: string }>('wah_patients', {
-      patient_name: body.patient_name,
-      philhealth_no: body.philhealth_no,
-      gender: body.gender,
+      patient_name: body.patient_name || 'Unknown',
+      philhealth_no: body.philhealth_no || '',
+      gender: body.gender || '',
       birth_date: body.birth_date || null,
-      diagnosis_code: body.diagnosis_code,
-      diagnosis_display: body.diagnosis_display,
+      diagnosis_code: body.diagnosis_code || '',
+      diagnosis_display: body.diagnosis_display || '',
       fhir_bundle: body.fhir_bundle,
       raw_source_payload: null,
       consent_signed: body.consent_signed ?? false,

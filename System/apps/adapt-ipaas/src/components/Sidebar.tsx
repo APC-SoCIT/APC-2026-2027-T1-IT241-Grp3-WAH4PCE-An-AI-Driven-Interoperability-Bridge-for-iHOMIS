@@ -43,7 +43,7 @@ function isActive(pathname: string, href: string) {
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <Image src="/WAH_logo.png" alt="" width={compact ? 32 : 40} height={compact ? 32 : 40} className="shrink-0 object-contain" priority />
+      <Image src="/adapt-logo.png" alt="" width={compact ? 32 : 40} height={compact ? 32 : 40} className="shrink-0 object-contain" priority />
       <div className="min-w-0">
         <p className="text-[16px] font-bold leading-tight text-ink">ADAPT iPaaS</p>
         {!compact && <p className="text-[14px] leading-tight text-ink-2">Integration Platform</p>}

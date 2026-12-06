@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { insertDoc, updateById } from '@/lib/mongodb';
+import { normalizeSystem, isWAH, directionOf } from '@/lib/systems';
 
 const WAH_API_URL = (
   process.env.WAH_API_URL ||
@@ -39,9 +40,9 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // Determine direction
-    const isWAHRequesting = requesting_org === 'WAH';
-    const sourceSystem = isWAHRequesting ? (target_org || 'Organization') : 'WAH';
-    const destSystem = isWAHRequesting ? 'WAH' : (requesting_org || 'Organization');
+    const isWAHRequesting = isWAH(requesting_org);
+    const sourceSystem = isWAHRequesting ? (normalizeSystem(target_org) || 'Organization') : 'WAH';
+    const destSystem = isWAHRequesting ? 'WAH' : (normalizeSystem(requesting_org) || 'Organization');
     const srcFormat = isWAHRequesting ? (destFormat || 'HL7V2') : 'FHIR_R4';
     const dstFormat = isWAHRequesting ? 'FHIR_R4' : (destFormat || 'HL7V2');
 
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
         destination_system: destSystem,
         source_format: srcFormat,
         destination_format: dstFormat,
-        raw_payload: { request_id, philhealth_no, patient_name, direction: isWAHRequesting ? 'wah_to_ihomis' : 'ihomis_to_wah' },
+        raw_payload: { request_id, philhealth_no, patient_name, direction: directionOf(sourceSystem, destSystem) },
         status: 'PENDING',
         version_etag: 1,
     });

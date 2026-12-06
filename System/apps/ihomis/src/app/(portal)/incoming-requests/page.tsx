@@ -72,6 +72,13 @@ export default function IncomingRequestsPage() {
         return;
       }
 
+      // Strict: a record with no recorded consent (missing/false flag) is never sent.
+      if (matchedPatient.consent_signed !== true) {
+        showToast('error', 'Patient has no recorded consent. Cannot send this record.');
+        setProcessingId(null);
+        return;
+      }
+
       // Send data to iPaaS for transformation and delivery to WAH
       const ipaasRes = await fetch(`${getIpaasUrl()}/ingest`, {
         method: 'POST',
@@ -83,7 +90,7 @@ export default function IncomingRequestsPage() {
           destination_format: 'FHIR_R4',
           payload: matchedPatient.hl7v2_payload || matchedPatient,
           original_json: matchedPatient.hl7v2_payload || matchedPatient,
-          consent_signed: matchedPatient.consent_signed ?? true,
+          consent_signed: true, // verified above
           request_id: req.request_id || req.id,
           ipaas_transaction_id: req.ipaas_transaction_id,
         }),

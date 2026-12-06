@@ -24,7 +24,18 @@ export async function GET() {
  * Body: { ai_enabled: boolean }
  */
 export async function POST(request: NextRequest) {
-  const { ai_enabled } = await request.json();
+  let ai_enabled: unknown;
+  try {
+    ({ ai_enabled } = await request.json());
+  } catch {
+    return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 });
+  }
+
+  // Only an explicit boolean is accepted. Anything else (missing, "false", 0...) would otherwise be
+  // stored as a string like "undefined" and silently read back as "AI off".
+  if (typeof ai_enabled !== 'boolean') {
+    return NextResponse.json({ success: false, error: 'ai_enabled must be true or false' }, { status: 400 });
+  }
 
   try {
     await updateDoc('adapt_settings', { key: 'ai_enabled' }, { value: String(ai_enabled) }, { upsert: true });

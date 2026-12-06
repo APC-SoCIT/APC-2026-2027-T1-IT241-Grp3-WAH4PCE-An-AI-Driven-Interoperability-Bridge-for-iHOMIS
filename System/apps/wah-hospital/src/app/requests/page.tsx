@@ -66,6 +66,13 @@ export default function RequestsPage() {
       const patientData = searchRes.data;
       const fhirData = patientData.fhir_bundle || patientData;
 
+      // Strict: a record with no recorded consent (missing/false flag) is never sent.
+      if (patientData.consent_signed !== true) {
+        showToast('error', 'Patient has no recorded consent. Cannot send this record.');
+        setProcessingId(null);
+        return;
+      }
+
       // 2. Send to iPaaS for ingestion
       const ipaasRes = await fetch(`${getIpaasUrl()}/ingest`, {
         method: 'POST',
@@ -77,7 +84,7 @@ export default function RequestsPage() {
           destination_format: req.destination_format,
           payload: fhirData,
           original_json: patientData,
-          consent_signed: true,
+          consent_signed: true, // verified above
           request_id: req.id,
           ipaas_transaction_id: req.ipaas_transaction_id,
         }),

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, useMemo, useCallback, type ReactNode } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
@@ -50,31 +50,42 @@ export default function Dashboard() {
   const [toast, setToast] = useState<ToastState>(null);
   const closeToast = useCallback(() => setToast(null), []);
 
+  // Synchronous guard: state updates are async, so two fast clicks could both pass a state check.
+  const toggleInFlight = useRef(false);
+
   const fetchToggleState = useCallback(async () => {
     const res = await safeFetch('/api/ai-toggle');
-    if (res.ai_enabled !== undefined) setAiEnabled(res.ai_enabled);
+    if (typeof res.ai_enabled === 'boolean') setAiEnabled(res.ai_enabled);
   }, []);
 
   const handleToggleAI = async () => {
-    if (toggleLoading || aiEnabled === null) return;
+    if (toggleInFlight.current || aiEnabled === null) return;
+    toggleInFlight.current = true;
     setToggleLoading(true);
-    const newState = !aiEnabled;
+
+    // Optimistic: move the thumb immediately instead of waiting for the database round-trip,
+    // then roll back if the save fails so the UI never disagrees with the stored mode.
+    const previous = aiEnabled;
+    const next = !previous;
+    setAiEnabled(next);
     try {
       const res = await fetch('/api/ai-toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ai_enabled: newState }),
+        body: JSON.stringify({ ai_enabled: next }),
       });
-      if (!res.ok) throw new Error('request failed');
-      setAiEnabled(newState);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.success === false) throw new Error('request failed');
       setToast({
         tone: 'success',
         title: 'Saved',
-        message: newState ? 'AI will now transform new records.' : 'The algorithm will now transform new records.',
+        message: next ? 'AI will now transform new records.' : 'The algorithm will now transform new records.',
       });
     } catch {
+      setAiEnabled(previous);
       setToast({ tone: 'error', title: 'Not saved', message: 'The setting did not change. Check your connection and try again.' });
     } finally {
+      toggleInFlight.current = false;
       setToggleLoading(false);
     }
   };
@@ -88,11 +99,17 @@ export default function Dashboard() {
     setLoading(false);
   };
 
+  // Mirror of aiEnabled for timer callbacks (they would otherwise read a stale closure value).
+  const aiEnabledRef = useRef<boolean | null>(null);
+  useEffect(() => { aiEnabledRef.current = aiEnabled; }, [aiEnabled]);
+
   useEffect(() => {
     fetchToggleState();
     fetchData();
     const i = setInterval(fetchData, 10000);
-    return () => clearInterval(i);
+    // If the first mode request failed, keep retrying so the switch never stays disabled forever.
+    const retryMode = setInterval(() => { if (aiEnabledRef.current === null) fetchToggleState(); }, 3000);
+    return () => { clearInterval(i); clearInterval(retryMode); };
   }, [fetchToggleState]);
 
   const txMappings = useTxMappings(recentTx);
@@ -116,9 +133,11 @@ export default function Dashboard() {
           <Switch
             checked={aiEnabled === true}
             onChange={handleToggleAI}
-            disabled={toggleLoading || aiEnabled === null}
-            label="Use AI to transform data"
-            status={aiEnabled === null ? '' : aiEnabled ? 'AI active' : 'Algorithm active'}
+            disabled={aiEnabled === null}
+            busy={toggleLoading}
+            label="Transformation mode"
+            offLabel="Algorithm"
+            onLabel="AI"
           />
         }
       />

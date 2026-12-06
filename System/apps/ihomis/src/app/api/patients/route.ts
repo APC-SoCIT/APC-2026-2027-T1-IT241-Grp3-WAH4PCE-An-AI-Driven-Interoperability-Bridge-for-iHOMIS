@@ -36,11 +36,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { patient_data, consent_signed } = body;
+    const { patient_data, consent_signed } = body ?? {};
 
-    // Extract metadata from patient data for search/display
+    if (!patient_data || typeof patient_data !== 'object') {
+      return NextResponse.json({ success: false, message: 'patient_data is required' }, { status: 400 });
+    }
+
+    // Extract metadata from patient data for search/display (tolerates missing name parts)
     const patientName = patient_data.patient_lname
-      ? `${patient_data.patient_lname}, ${patient_data.patient_fname} ${patient_data.patient_mname || ''}`.trim()
+      ? `${patient_data.patient_lname}, ${patient_data.patient_fname || ''} ${patient_data.patient_mname || ''}`.trim()
       : patient_data.patient_name || 'Unknown';
 
     const data = await insertDoc<{ id: string }>('ihomis_patients', {

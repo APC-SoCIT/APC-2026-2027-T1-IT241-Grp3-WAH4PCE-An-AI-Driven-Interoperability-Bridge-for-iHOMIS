@@ -7,7 +7,7 @@ import SectionCard from '@/components/SectionCard';
 import EmptyState from '@/components/EmptyState';
 import Alert from '@/components/Alert';
 import FilterPill from '@/components/FilterPill';
-import { SelectField } from '@/components/FormControls';
+import DropdownSelect, { type DropdownOption } from '@/components/DropdownSelect';
 import StatusBadge, { StateBadge } from '@/components/StatusBadge';
 
 async function safeFetch(url: string) {
@@ -709,6 +709,15 @@ function MapperContent() {
   const rawLabel = (src: string) => src === 'iHOMIS' ? 'HL7 v2 Payload' : 'FHIR R4 Bundle';
   const transformedLabel = (dest: string) => dest === 'WAH' ? 'PH Core FHIR R4' : 'iHOMIS Format';
 
+  const txOptions = useMemo<DropdownOption[]>(
+    () =>
+      allTx.map(t => ({
+        value: t.id,
+        label: `${t.id.slice(0, 8)} — ${t.source_system} to ${t.destination_system} (${t.status})`,
+      })),
+    [allTx],
+  );
+
   const refreshButton = (
     <button type="button" onClick={() => fetchData(true)} disabled={refreshing} className="ipaas-btn ipaas-btn-secondary shrink-0">
       {refreshIcon(refreshing)}
@@ -741,20 +750,23 @@ function MapperContent() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <SectionCard title="Choose a transaction" subtitle="Pick one to compare, and how to view it.">
+          <SectionCard
+            title="Choose a transaction"
+            subtitle="Pick one to compare, and how to view it."
+            allowOverflow
+            className="relative z-20"
+          >
             <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <SelectField
+              <DropdownSelect
                 id="tx-select"
                 label="Transaction"
                 value={tx.id}
-                onChange={e => { const found = allTx.find(t => t.id === e.target.value); if (found) setTx(found); }}
-              >
-                {allTx.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.id.slice(0, 8)} — {t.source_system} to {t.destination_system} ({t.status})
-                  </option>
-                ))}
-              </SelectField>
+                options={txOptions}
+                onChange={nextId => {
+                  const found = allTx.find(t => t.id === nextId);
+                  if (found) setTx(found);
+                }}
+              />
               {refreshButton}
             </div>
             <div role="group" aria-label="View as" className="mt-4 flex flex-wrap gap-2">

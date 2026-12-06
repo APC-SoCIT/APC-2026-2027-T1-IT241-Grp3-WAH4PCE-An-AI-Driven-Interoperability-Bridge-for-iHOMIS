@@ -120,6 +120,12 @@
 .ipaas-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; border-color: var(--color-focus); }
 .ipaas-input[aria-invalid="true"] { border: 1.5px solid var(--color-danger-bd); }
 .ipaas-input:disabled { background: var(--color-disabled); border-color: var(--color-line); color: var(--color-ink-2); }
+/* Auth screens (/login, /register, /forgot-password): taller fields with a darker 2px border.
+   :where() adds no specificity, so the focus ring and aria-invalid danger border above still win. */
+.auth-form :where(.ipaas-input) {
+  min-height: 48px; border-width: 2px; border-color: var(--color-line-strong);
+}
+.auth-form .ipaas-input::placeholder { color: var(--color-line-input); opacity: 1; }
 select.ipaas-input {
   appearance: none; padding-right: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");

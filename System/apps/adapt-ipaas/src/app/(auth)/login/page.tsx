@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect } from "react";
 import Alert from "@/components/Alert";
@@ -102,6 +103,7 @@ export default function LoginPage() {
           label="Staff email or ID"
           type="text"
           autoComplete="username"
+          placeholder="name@facility.ph or staff ID"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           helper="Use the email or ID your facility gave you."
@@ -114,6 +116,7 @@ export default function LoginPage() {
           label="Password"
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
+          placeholder="Enter your password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helper="Passwords are case sensitive."
@@ -122,15 +125,23 @@ export default function LoginPage() {
           disabled={loading || isLocked}
         />
 
-        <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-3 text-[16px] text-ink">
-          <input
-            type="checkbox"
-            checked={showPassword}
-            onChange={(e) => setShowPassword(e.target.checked)}
-            className="h-6 w-6 shrink-0 cursor-pointer accent-brand"
-          />
-          Show password
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-3 text-[16px] text-ink">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(e) => setShowPassword(e.target.checked)}
+              className="h-6 w-6 shrink-0 cursor-pointer accent-brand"
+            />
+            Show password
+          </label>
+          <Link
+            href="/forgot-password"
+            className="inline-flex min-h-[44px] items-center text-[16px] font-semibold text-brand-hover underline underline-offset-2"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         <button type="submit" disabled={loading || isLocked} className="ipaas-btn ipaas-btn-primary w-full">
           {loading ? "Signing in…" : isLocked ? `Locked (${remainingTime}s)` : "Sign in"}

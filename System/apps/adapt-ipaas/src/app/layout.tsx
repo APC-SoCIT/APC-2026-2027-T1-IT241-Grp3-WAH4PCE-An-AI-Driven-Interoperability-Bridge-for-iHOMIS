@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "ADAPT iPaaS — Healthcare Integration Platform",
   description: "Intelligent Healthcare Data Integration Platform as a Service for the Philippine Local Health Information Exchange (LHIE)",
   icons: {
-    icon: '/WAH_logo.png',
+    icon: '/adapt-logo.png',
   },
 };
 

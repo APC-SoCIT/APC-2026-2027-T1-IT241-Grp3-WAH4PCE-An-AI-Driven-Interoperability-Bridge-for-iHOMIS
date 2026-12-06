@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
-import { SelectField } from '@/components/FormControls';
+import DropdownSelect, { type DropdownOption } from '@/components/DropdownSelect';
 import { TransactionCards, TransactionTable, useTxMappings, type Tx } from '@/components/TransactionViews';
 
 async function safeFetch(url: string) {
@@ -11,6 +11,21 @@ async function safeFetch(url: string) {
   const text = await res.text();
   try { return JSON.parse(text); } catch { return { success: false, data: [], total: 0 }; }
 }
+
+const STATUS_OPTIONS: DropdownOption[] = [
+  { value: '', label: 'All statuses' },
+  { value: 'SUCCESS', label: 'Success' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'TRANSFORMING', label: 'Transforming' },
+  { value: 'QUARANTINED', label: 'Quarantined' },
+  { value: 'FAILED', label: 'Failed' },
+];
+
+const SOURCE_OPTIONS: DropdownOption[] = [
+  { value: '', label: 'All sources' },
+  { value: 'iHOMIS', label: 'iHOMIS (DOH)' },
+  { value: 'WAH', label: 'WAH Hospital' },
+];
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Tx[]>([]);
@@ -45,20 +60,21 @@ export default function TransactionsPage() {
         subtitle={`Every record sent between iHOMIS and WAH · ${total} in total`}
       />
 
-      <div className="mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <SelectField id="status-filter" label="Status" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(0); }}>
-          <option value="">All statuses</option>
-          <option value="SUCCESS">Success</option>
-          <option value="PENDING">Pending</option>
-          <option value="TRANSFORMING">Transforming</option>
-          <option value="QUARANTINED">Quarantined</option>
-          <option value="FAILED">Failed</option>
-        </SelectField>
-        <SelectField id="source-filter" label="Source" value={sourceFilter} onChange={e => { setSourceFilter(e.target.value); setPage(0); }}>
-          <option value="">All sources</option>
-          <option value="iHOMIS">iHOMIS (DOH)</option>
-          <option value="WAH">WAH Hospital</option>
-        </SelectField>
+      <div className="relative z-20 mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <DropdownSelect
+          id="status-filter"
+          label="Status"
+          value={statusFilter}
+          options={STATUS_OPTIONS}
+          onChange={next => { setStatusFilter(next); setPage(0); }}
+        />
+        <DropdownSelect
+          id="source-filter"
+          label="Source"
+          value={sourceFilter}
+          options={SOURCE_OPTIONS}
+          onChange={next => { setSourceFilter(next); setPage(0); }}
+        />
         <button type="button" onClick={() => { setLoading(true); fetchTransactions(); }} className="ipaas-btn ipaas-btn-secondary sm:col-span-2 lg:col-span-1">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
           Refresh

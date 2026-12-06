@@ -109,11 +109,14 @@ export function TransactionTable({ list, mappings, showEngine = false }: {
                 <td>{hasMap ? <MappingBar pct={m.src} filled={m.srcFilled} total={m.srcTotal} label="Fields sent" /> : noData}</td>
                 <td>{hasMap ? <MappingBar pct={m.dest} filled={m.destFilled} total={m.destTotal} label="Fields received" /> : noData}</td>
                 {showEngine && <td className="font-semibold">{tx.transform_engine || noData}</td>}
-                <td>
+                <td className="min-w-[220px] max-w-[360px]">
                   <div className="flex flex-col items-start gap-1">
                     <StatusBadge status={tx.status} />
                     {tx.error_message && (
-                      <span className="max-w-[200px] truncate text-[14px] font-medium text-danger-fg" title={tx.error_message}>
+                      <span
+                        className="whitespace-normal break-words text-[14px] font-medium leading-snug text-danger-fg"
+                        title={tx.error_message}
+                      >
                         {tx.error_message}
                       </span>
                     )}
@@ -154,7 +157,7 @@ export function TransactionCard({ tx, mapping }: { tx: Tx; mapping?: Mapping }) 
       <p className="mt-1 text-[16px] text-ink-2">
         {tx.source_system} to {tx.destination_system} · {dirFormat(tx.destination_format)}
       </p>
-      <p className={`mt-1 text-[14px] ${failed ? 'font-medium text-danger-fg' : 'text-ink-2'}`}>
+      <p className={`mt-1 whitespace-normal break-words text-[14px] leading-snug ${failed ? 'font-medium text-danger-fg' : 'text-ink-2'}`}>
         Sent {formatWhen(tx.created_at)} · {statusNote(tx, mapping)}
       </p>
       <Link href={`/mapper?id=${tx.id}`} className="ipaas-btn ipaas-btn-secondary mt-3 w-full">

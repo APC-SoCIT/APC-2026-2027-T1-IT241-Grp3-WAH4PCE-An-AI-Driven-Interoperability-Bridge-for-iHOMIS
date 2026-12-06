@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect } from "react";
+import Alert from "@/components/Alert";
+import { TextField } from "@/components/FormControls";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
@@ -54,7 +55,7 @@ export default function LoginPage() {
         const data = await res.json();
         const newAttempts = attempts + 1;
         setAttempts(newAttempts);
-        
+
         if (newAttempts >= 3) {
           setLockoutUntil(Date.now() + 10000);
           setErrorMessage("Too many failed attempts. Please try again in 10 seconds.");
@@ -77,73 +78,68 @@ export default function LoginPage() {
   };
 
   const isLocked = lockoutUntil !== null;
+  const hasError = errorMessage !== "";
 
   return (
-    <div className="p-8 sm:p-10 shadow-xl rounded-none border border-slate-100 bg-white">
-      <div className="text-center mb-8">
-        <div className="w-48 h-32 mx-auto mb-2 flex items-center justify-center overflow-hidden">
-           <Image src="/WAH_logo.png" alt="WAH Logo" width={300} height={300} className="object-contain scale-[2] mix-blend-multiply" priority />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-800 mb-2">Adapt System Portal</h1>
-        <p className="text-sm text-slate-500 font-medium">
-          Authorized personnel access only
-        </p>
-      </div>
+    <div>
+      <h1 className="text-2xl font-bold text-ink">Sign in to ADAPT iPaaS</h1>
+      <p className="mt-1 mb-6 text-[16px] text-ink-2">
+        Use the email or ID your facility gave you. Your account decides what you can see.
+      </p>
 
-      <form onSubmit={handleLogin} className="space-y-5">
-        {errorMessage && (
-          <div className="p-3 bg-red-50 text-red-600 text-sm font-medium border border-red-100 text-center">
+      <form onSubmit={handleLogin} className="flex flex-col gap-5">
+        {hasError && (
+          <Alert tone="error" title="We could not sign you in">
             {errorMessage}
             {isLocked && remainingTime > 0 && (
-              <span className="block mt-1 font-bold">{remainingTime}s</span>
+              <span className="mt-1 block font-bold">Try again in {remainingTime} seconds.</span>
             )}
-          </div>
+          </Alert>
         )}
-        
-        <div className="space-y-1.5">
-          <label
-            htmlFor="email"
-            className="text-sm font-semibold leading-none text-slate-700"
-          >
-            Staff Email or ID
-          </label>
-          <input
-            id="email"
-            type="text"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="e.g., staff@hospital.com"
-            className="flex h-11 w-full rounded-none border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50"
-            required
-            disabled={loading || isLocked}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label
-            htmlFor="password"
-            className="text-sm font-semibold leading-none text-slate-700"
-          >
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="flex h-11 w-full rounded-none border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50"
-            required
-            disabled={loading || isLocked}
-          />
-        </div>
-        <button
-          type="submit"
+
+        <TextField
+          id="email"
+          label="Staff email or ID"
+          type="text"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          helper="Use the email or ID your facility gave you."
+          invalid={hasError}
+          required
           disabled={loading || isLocked}
-          className="w-full h-11 mt-4 text-sm font-bold text-white bg-blue-600 rounded-none shadow-sm hover:bg-blue-700 hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
-        >
-          {loading ? "Authenticating..." : isLocked ? `Locked (${remainingTime}s)` : "Log in"}
+        />
+        <TextField
+          id="password"
+          label="Password"
+          type={showPassword ? "text" : "password"}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          helper="Passwords are case sensitive."
+          invalid={hasError}
+          required
+          disabled={loading || isLocked}
+        />
+
+        <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-3 text-[16px] text-ink">
+          <input
+            type="checkbox"
+            checked={showPassword}
+            onChange={(e) => setShowPassword(e.target.checked)}
+            className="h-6 w-6 shrink-0 cursor-pointer accent-brand"
+          />
+          Show password
+        </label>
+
+        <button type="submit" disabled={loading || isLocked} className="ipaas-btn ipaas-btn-primary w-full">
+          {loading ? "Signing in…" : isLocked ? `Locked (${remainingTime}s)` : "Sign in"}
         </button>
       </form>
+
+      <p className="mt-6 text-[16px] text-ink-2">
+        No account yet? Ask your facility administrator to set one up.
+      </p>
     </div>
   );
 }

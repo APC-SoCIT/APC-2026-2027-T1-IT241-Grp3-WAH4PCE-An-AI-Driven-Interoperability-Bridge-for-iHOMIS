@@ -1,7 +1,14 @@
 'use client';
 import { Fragment, Suspense, useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Sidebar from '@/components/Sidebar';
+import AppShell from '@/components/AppShell';
+import PageHeader from '@/components/PageHeader';
+import SectionCard from '@/components/SectionCard';
+import EmptyState from '@/components/EmptyState';
+import Alert from '@/components/Alert';
+import FilterPill from '@/components/FilterPill';
+import { SelectField } from '@/components/FormControls';
+import StatusBadge, { StateBadge } from '@/components/StatusBadge';
 
 async function safeFetch(url: string) {
   const res = await fetch(url);
@@ -472,25 +479,17 @@ function ComparisonTable({ raw, transformed, source, dest }: { raw: Record<strin
   const emptyCount = destRows.filter(r => r.status === 'Empty').length;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* ─── LEFT: Source system's data ─── */}
-      <div className="ipaas-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#e5e7eb] bg-[#fafafa]">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--color-warning)' }} />
-            <h3 className="text-xs font-semibold uppercase tracking-wide">{source} — Data Sent</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-none bg-gray-100 text-gray-500 ml-auto">
-              {srcFilledCount === srcTemplate.length ? `${srcTemplate.length} fields` : `${srcFilledCount} / ${srcTemplate.length} fields`}
-            </span>
-          </div>
-        </div>
-        <div className="overflow-auto max-h-[600px]">
-          <table className="w-full text-left text-xs" style={{ borderCollapse: 'collapse' }}>
-            <thead className="bg-[#f9fafb] sticky top-0" style={{ zIndex: 1 }}>
-              <tr>
-                <th className="p-3 font-semibold text-gray-600 border-b border-[#e5e7eb]">Field</th>
-                <th className="p-3 font-semibold text-gray-600 border-b border-[#e5e7eb]">Value</th>
-              </tr>
+      <SectionCard
+        title={`${source} — data sent`}
+        subtitle={srcFilledCount === srcTemplate.length ? `${srcTemplate.length} fields` : `${srcFilledCount} of ${srcTemplate.length} fields filled`}
+        flush
+      >
+        <div className="max-h-[600px] overflow-auto">
+          <table className="data-table">
+            <thead className="sticky top-0 z-[1]">
+              <tr><th>Field</th><th>Value</th></tr>
             </thead>
             <tbody>
               {(() => { let lastCat = ''; return srcRows.map((row, i) => {
@@ -498,41 +497,32 @@ function ComparisonTable({ raw, transformed, source, dest }: { raw: Record<strin
                 lastCat = row.category;
                 const hasFill = row.value !== '';
                 return (
-                  <Fragment key={`src-${i}`}>{showCat && (
-                    <tr className="border-t-2 border-t-gray-200">
-                      <td colSpan={2} className="px-3 pt-3 pb-1 font-semibold text-gray-700 text-[11px] uppercase tracking-wide">{row.category}</td>
+                  <Fragment key={`src-${i}`}>
+                    {showCat && (
+                      <tr><td colSpan={2} className="bg-lavender py-2 font-bold text-ink">{row.category}</td></tr>
+                    )}
+                    <tr>
+                      <td className="text-ink-2">{row.label}</td>
+                      <td className="font-mono font-medium text-ink [overflow-wrap:anywhere]">{hasFill ? row.value : <span className="font-sans font-normal text-ink-2">No value sent</span>}</td>
                     </tr>
-                  )}
-                  <tr className={`hover:bg-gray-50 border-b border-[#e5e7eb] last:border-0 transition-colors ${!hasFill ? 'bg-gray-50/50' : ''}`}>
-                    <td className="px-3 py-2" style={{ color: hasFill ? 'var(--color-text-muted)' : '#d1d5db' }}>{row.label}</td>
-                    <td className="px-3 py-2 font-mono font-medium" style={{ color: hasFill ? undefined : '#d1d5db' }}>{hasFill ? row.value : '—'}</td>
-                  </tr></Fragment>
+                  </Fragment>
                 );
               }); })()}
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
 
       {/* ─── RIGHT: Destination system's ALL fields ─── */}
-      <div className="ipaas-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#e5e7eb] bg-[#fafafa]">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--color-success)' }} />
-            <h3 className="text-xs font-semibold uppercase tracking-wide">{dest} — Data Received</h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-none bg-gray-100 text-gray-500 ml-auto">
-              {filledCount} filled · {emptyCount} empty
-            </span>
-          </div>
-        </div>
-        <div className="overflow-auto max-h-[600px]">
-          <table className="w-full text-left text-xs" style={{ borderCollapse: 'collapse' }}>
-            <thead className="bg-[#f9fafb] sticky top-0" style={{ zIndex: 1 }}>
-              <tr>
-                <th className="p-3 font-semibold text-gray-600 border-b border-[#e5e7eb]">Field</th>
-                <th className="p-3 font-semibold text-gray-600 border-b border-[#e5e7eb]">Value</th>
-                <th className="p-3 font-semibold text-gray-600 border-b border-[#e5e7eb] text-center w-[80px]">Status</th>
-              </tr>
+      <SectionCard
+        title={`${dest} — data received`}
+        subtitle={`${filledCount} filled · ${emptyCount} empty`}
+        flush
+      >
+        <div className="max-h-[600px] overflow-auto">
+          <table className="data-table">
+            <thead className="sticky top-0 z-[1]">
+              <tr><th>Field</th><th>Value</th><th>Status</th></tr>
             </thead>
             <tbody>
               {(() => { let lastCat = ''; return destRows.map((row, i) => {
@@ -540,26 +530,22 @@ function ComparisonTable({ raw, transformed, source, dest }: { raw: Record<strin
                 lastCat = row.category;
                 const isFilled = row.status === 'Filled';
                 return (
-                  <Fragment key={`dest-${i}`}>{showCat && (
-                    <tr className="border-t-2 border-t-gray-200">
-                      <td colSpan={3} className="px-3 pt-3 pb-1 font-semibold text-gray-700 text-[11px] uppercase tracking-wide">{row.category}</td>
+                  <Fragment key={`dest-${i}`}>
+                    {showCat && (
+                      <tr><td colSpan={3} className="bg-lavender py-2 font-bold text-ink">{row.category}</td></tr>
+                    )}
+                    <tr>
+                      <td className="text-ink-2">{row.label}</td>
+                      <td className="font-mono font-medium text-ink [overflow-wrap:anywhere]">{isFilled ? row.value : <span className="font-sans font-normal text-ink-2">No value</span>}</td>
+                      <td><StateBadge state={isFilled ? 'filled' : 'empty'} /></td>
                     </tr>
-                  )}
-                  <tr className={`hover:bg-gray-50 border-b border-[#e5e7eb] last:border-0 transition-colors ${!isFilled ? 'bg-red-50/30' : ''}`}>
-                    <td className="px-3 py-2" style={{ color: isFilled ? 'var(--color-text-muted)' : '#d1d5db' }}>{row.label}</td>
-                    <td className="px-3 py-2 font-mono font-medium" style={{ color: isFilled ? undefined : '#d1d5db' }}>{isFilled ? row.value : '—'}</td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider ${isFilled ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#fee2e2] text-[#991b1b]'}`}>
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr></Fragment>
+                  </Fragment>
                 );
               }); })()}
             </tbody>
           </table>
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }
@@ -583,8 +569,15 @@ interface Transaction {
   error_message: string | null; created_at: string;
 }
 
-// Hashable payload panel component
-function HashablePayload({ label, dotColor, payload }: { label: string; dotColor: string; payload: Record<string, unknown> | null }) {
+
+const lockIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+
+// Hashable payload panel component. Shows a SHA-256 hash until the user chooses to show the payload.
+function HashablePayload({ label, payload }: { label: string; payload: Record<string, unknown> | null }) {
   const [revealed, setRevealed] = useState(false);
   const [hash, setHash] = useState<string>('');
 
@@ -599,94 +592,73 @@ function HashablePayload({ label, dotColor, payload }: { label: string; dotColor
 
   if (!payload) {
     return (
-      <div className="ipaas-card p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: dotColor }} />
-          <h3 className="text-xs font-semibold uppercase tracking-wide">{label}</h3>
-        </div>
-        <div className="p-8 text-center rounded-none" style={{ background: 'var(--color-bg-primary)', border: '1px solid var(--color-border)' }}>
-          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Transformation pending or failed</p>
-        </div>
-      </div>
+      <SectionCard title={label}>
+        <EmptyState title="Nothing to show yet" description="The transformation is still pending or did not finish." />
+      </SectionCard>
     );
   }
 
   return (
-    <div className="ipaas-card p-4" style={revealed ? { borderColor: 'rgba(139,92,246,0.3)' } : {}}>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ background: dotColor }} />
-          <h3 className="text-xs font-semibold uppercase tracking-wide">{label}</h3>
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-none" style={{
-            background: revealed ? 'rgba(139,92,246,0.08)' : 'rgba(245,158,11,0.08)',
-            color: revealed ? '#8b5cf6' : '#f59e0b',
-          }}>
-            {revealed ? 'DECRYPTED' : 'ENCRYPTED'}
-          </span>
-        </div>
+    <SectionCard
+      title={label}
+      subtitle={revealed ? 'Payload is showing' : 'Payload is hidden'}
+      actions={
         <button
+          type="button"
           onClick={() => setRevealed(!revealed)}
-          className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-none transition-all"
-          style={{
-            background: revealed ? 'rgba(220,38,38,0.06)' : 'rgba(139,92,246,0.06)',
-            color: revealed ? '#dc2626' : '#8b5cf6',
-            border: `1px solid ${revealed ? 'rgba(220,38,38,0.15)' : 'rgba(139,92,246,0.15)'}`,
-          }}
+          aria-expanded={revealed}
+          className={`ipaas-btn ${revealed ? 'ipaas-btn-secondary' : 'ipaas-btn-primary'}`}
         >
-          {revealed ? (
-            <>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-              Encrypt
-            </>
-          ) : (
-            <>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-              </svg>
-              Decrypt
-            </>
-          )}
+          {lockIcon}
+          {revealed ? 'Hide payload' : 'Show payload'}
         </button>
-      </div>
-      <pre
-        className="p-3 rounded-none text-xs overflow-auto"
-        style={{
-          background: 'var(--color-bg-primary)',
-          border: '1px solid var(--color-border)',
-          maxHeight: '600px',
-          fontFamily: "'JetBrains Mono', monospace",
-          color: revealed ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
-          wordBreak: revealed ? 'break-word' : 'break-all',
-          whiteSpace: revealed ? 'pre-wrap' : 'nowrap',
-        }}
-      >
-        {revealed ? jsonStr : hash}
-      </pre>
-    </div>
+      }
+    >
+      {revealed ? (
+        <pre
+          tabIndex={0}
+          aria-label={`${label} payload`}
+          className="json-viewer text-ink"
+          style={{ maxHeight: '600px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+        >
+          {jsonStr}
+        </pre>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-lg bg-lavender p-3">
+            <p className="text-[14px] font-semibold text-ink-2">SHA-256</p>
+            <p className="font-mono text-[14px] text-ink break-all">{hash}</p>
+          </div>
+          <Alert tone="info" title="Payloads are hidden by default">
+            They show as a hash until you choose Show payload.
+          </Alert>
+        </div>
+      )}
+    </SectionCard>
   );
 }
 
 export default function MapperPage() {
   return (
     <Suspense fallback={
-      <><Sidebar /><main className="flex-1 p-6 flex flex-col gap-4 overflow-hidden bg-gray-50">
-        <div className="mb-1 h-12 w-1/3 bg-gray-200 animate-pulse rounded-none" />
-        <div className="h-10 w-full bg-gray-200 animate-pulse rounded-none" />
-        <div className="h-16 w-full bg-gray-200 animate-pulse rounded-none" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
-          <div className="ipaas-card animate-pulse bg-white border-none h-full" />
-          <div className="ipaas-card animate-pulse bg-white border-none h-full" />
+      <AppShell>
+        <div className="skeleton mb-6 h-16 w-1/2 motion-safe:animate-pulse" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="skeleton h-[240px] motion-safe:animate-pulse" />
+          <div className="skeleton h-[240px] motion-safe:animate-pulse" />
         </div>
-      </main></>
+      </AppShell>
     }>
       <MapperContent />
     </Suspense>
   );
 }
+
+const refreshIcon = (spinning: boolean) => (
+  <svg className={spinning ? 'animate-spin' : ''} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+  </svg>
+);
 
 function MapperContent() {
   const searchParams = useSearchParams();
@@ -734,164 +706,93 @@ function MapperContent() {
     fetchData();
   }, [txId]);
 
-  const statusStyle = (s: string) => {
-    const m: Record<string, { bg: string; color: string }> = {
-      SUCCESS: { bg: 'rgba(5,150,105,0.08)', color: '#059669' },
-      PENDING: { bg: 'rgba(217,119,6,0.08)', color: '#d97706' },
-      TRANSFORMING: { bg: 'rgba(37,99,235,0.08)', color: '#2563eb' },
-      QUARANTINED: { bg: 'rgba(220,38,38,0.08)', color: '#dc2626' },
-    };
-    return m[s] || m.PENDING;
-  };
-
   const rawLabel = (src: string) => src === 'iHOMIS' ? 'HL7 v2 Payload' : 'FHIR R4 Bundle';
   const transformedLabel = (dest: string) => dest === 'WAH' ? 'PH Core FHIR R4' : 'iHOMIS Format';
 
+  const refreshButton = (
+    <button type="button" onClick={() => fetchData(true)} disabled={refreshing} className="ipaas-btn ipaas-btn-secondary shrink-0">
+      {refreshIcon(refreshing)}
+      Refresh
+    </button>
+  );
+
   return (
-    <>
-      <Sidebar />
-      <main className="flex-1 p-6 overflow-auto">
-        <div className="mb-5">
-          <h1 className="text-lg font-semibold">Data Mapper</h1>
-          <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Side-by-side view of raw input and AI-transformed output. All payloads are SHA-256 hashed by default.</p>
+    <AppShell>
+      <PageHeader
+        title="Data Mapper"
+        subtitle="Compare what was sent with what was received. Payloads stay hidden as a hash until you show them."
+      />
+
+      {loading ? (
+        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading transaction">
+          <div className="skeleton h-[140px] motion-safe:animate-pulse" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="skeleton h-[240px] motion-safe:animate-pulse" />
+            <div className="skeleton h-[240px] motion-safe:animate-pulse" />
+          </div>
         </div>
+      ) : !tx ? (
+        <div className="ipaas-card">
+          <EmptyState
+            title="No transactions to show"
+            description="Send data from iHOMIS or WAH first, then refresh."
+            action={refreshButton}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <SectionCard title="Choose a transaction" subtitle="Pick one to compare, and how to view it.">
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <SelectField
+                id="tx-select"
+                label="Transaction"
+                value={tx.id}
+                onChange={e => { const found = allTx.find(t => t.id === e.target.value); if (found) setTx(found); }}
+              >
+                {allTx.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.id.slice(0, 8)} — {t.source_system} to {t.destination_system} ({t.status})
+                  </option>
+                ))}
+              </SelectField>
+              {refreshButton}
+            </div>
+            <div role="group" aria-label="View as" className="mt-4 flex flex-wrap gap-2">
+              <FilterPill active={viewMode === 'json'} onClick={() => setViewMode('json')}>JSON</FilterPill>
+              <FilterPill active={viewMode === 'table'} onClick={() => setViewMode('table')}>Comparison table</FilterPill>
+            </div>
+          </SectionCard>
 
-        {loading ? (
-          <div className="flex flex-col gap-4 w-full">
-            <div className="flex justify-between items-center gap-3">
-              <div className="h-9 w-64 bg-gray-200 animate-pulse rounded-none" />
-              <div className="h-9 w-40 bg-gray-200 animate-pulse rounded-none" />
-            </div>
-            <div className="h-16 w-full bg-gray-200 animate-pulse rounded-none ipaas-card border-none" />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="ipaas-card animate-pulse bg-white border-none flex flex-col min-h-[160px]">
-                <div className="h-10 border-b border-gray-100 flex items-center px-4"><div className="w-32 h-3 bg-gray-200" /></div>
-                <div className="p-4 space-y-2">
-                  {[...Array(3)].map((_, i) => <div key={i} className="h-3 bg-gray-100 w-full" />)}
-                  <div className="h-3 bg-gray-100 w-2/3" />
-                </div>
-              </div>
-              <div className="ipaas-card animate-pulse bg-white border-none flex flex-col min-h-[160px]">
-                <div className="h-10 border-b border-gray-100 flex items-center px-4"><div className="w-40 h-3 bg-gray-200" /></div>
-                <div className="p-4 space-y-2">
-                  {[...Array(4)].map((_, i) => <div key={i} className="h-3 bg-gray-100 w-full" />)}
-                  <div className="h-3 bg-gray-100 w-3/4" />
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : !tx ? (
-          <div className="ipaas-card p-10 text-center">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="1" className="mx-auto mb-3"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            <p className="text-sm mb-3" style={{ color: 'var(--color-text-muted)' }}>No transactions to display. Send data from iHOMIS or WAH first.</p>
-            <button
-              onClick={() => fetchData(true)}
-              disabled={refreshing}
-              className="ipaas-btn ipaas-btn-secondary text-xs inline-flex items-center gap-1.5"
-            >
-              <svg className={refreshing ? 'animate-spin' : ''} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
+          <SectionCard title={`Transaction ${tx.id.slice(0, 8)}`} subtitle={new Date(tx.created_at).toLocaleString()}>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="rounded-lg bg-lavender px-3 py-1 text-[16px] font-semibold text-ink">{tx.source_system}</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-ink-2" role="img" aria-label="to">
+                <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
               </svg>
-              Refresh
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="mb-4 flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2 flex-1 max-w-lg">
-                <select
-                  value={tx.id}
-                  onChange={e => { const found = allTx.find(t => t.id === e.target.value); if (found) setTx(found); }}
-                  className="px-3 py-2 rounded-none text-xs outline-none flex-1"
-                  style={{ background: '#fff', border: '1px solid var(--color-border)' }}
-                >
-                  {allTx.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {t.id.slice(0, 8)} — {t.source_system} → {t.destination_system} ({t.status})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => fetchData(true)}
-                  disabled={refreshing}
-                  className="ipaas-btn ipaas-btn-secondary text-xs flex items-center gap-1.5 shrink-0"
-                  title="Refresh transactions"
-                >
-                  <svg
-                    className={refreshing ? 'animate-spin' : ''}
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  >
-                    <polyline points="23 4 23 10 17 10"/>
-                    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-                  </svg>
-                  Refresh
-                </button>
-              </div>
-
-              <div className="flex bg-[#f3f4f6] rounded-none p-1" style={{ border: '1px solid var(--color-border)' }}>
-                <button
-                  onClick={() => setViewMode('json')}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-none transition-colors ${viewMode === 'json' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-900'}`}
-                >
-                  JSON
-                </button>
-                <button
-                  onClick={() => setViewMode('table')}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-none transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-900'}`}
-                >
-                  Comparison Table
-                </button>
-              </div>
+              <span className="rounded-lg bg-lavender px-3 py-1 text-[16px] font-semibold text-ink">{tx.destination_system}</span>
+              <StatusBadge status={tx.status} />
             </div>
-
-            <div className="ipaas-card p-4 mb-4">
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-semibold px-2 py-1 rounded-none" style={{
-                    background: tx.source_system === 'iHOMIS' ? 'rgba(37,99,235,0.08)' : 'rgba(5,150,105,0.08)',
-                    color: tx.source_system === 'iHOMIS' ? '#2563eb' : '#059669',
-                  }}>{tx.source_system}</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                  <span className="text-xs font-semibold px-2 py-1 rounded-none" style={{
-                    background: tx.destination_system === 'iHOMIS' ? 'rgba(37,99,235,0.08)' : 'rgba(5,150,105,0.08)',
-                    color: tx.destination_system === 'iHOMIS' ? '#2563eb' : '#059669',
-                  }}>{tx.destination_system}</span>
-                  <span className="ipaas-badge" style={{ ...statusStyle(tx.status) }}>{tx.status}</span>
-                </div>
-                <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{new Date(tx.created_at).toLocaleString()}</p>
-              </div>
-              {tx.error_message && (
-                <div className="mt-3 p-2.5 rounded-none text-xs flex items-center gap-2" style={{ background: 'rgba(220,38,38,0.05)', color: '#dc2626', border: '1px solid rgba(220,38,38,0.15)' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                  {tx.error_message}
-                </div>
-              )}
-            </div>
-
-            {viewMode === 'json' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <HashablePayload
-                  label={`Raw — ${rawLabel(tx.source_system)}`}
-                  dotColor="var(--color-warning)"
-                  payload={tx.raw_payload}
-                />
-                <HashablePayload
-                  label={`Transformed — ${transformedLabel(tx.destination_system)}`}
-                  dotColor="var(--color-success)"
-                  payload={tx.transformed_payload}
-                />
-              </div>
-            ) : (
-              <ComparisonTable raw={tx.raw_payload} transformed={tx.transformed_payload} source={tx.source_system} dest={tx.destination_system} />
+            {tx.error_message && (
+              <Alert
+                tone={tx.status === 'QUARANTINED' ? 'warning' : 'error'}
+                title={tx.status === 'QUARANTINED' ? 'Held for review' : 'This transaction had a problem'}
+                className="mt-4"
+              >
+                {tx.error_message}
+              </Alert>
             )}
-          </>
-        )}
-      </main>
-    </>
+          </SectionCard>
+
+          {viewMode === 'json' ? (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <HashablePayload label={`Sent — ${rawLabel(tx.source_system)}`} payload={tx.raw_payload} />
+              <HashablePayload label={`Received — ${transformedLabel(tx.destination_system)}`} payload={tx.transformed_payload} />
+            </div>
+          ) : (
+            <ComparisonTable raw={tx.raw_payload} transformed={tx.transformed_payload} source={tx.source_system} dest={tx.destination_system} />
+          )}
+        </div>
+      )}
+    </AppShell>
   );
 }

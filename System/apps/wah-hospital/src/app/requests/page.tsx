@@ -11,9 +11,9 @@ async function safeFetch(url: string, opts?: RequestInit) {
 function getIpaasUrl() {
   const raw =
     process.env.NEXT_PUBLIC_IPAAS_API_URL ||
-    (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')
-      ? 'https://wah4pce-merge-conflict.vercel.app/api'
-      : 'http://localhost:3000/api');
+    (typeof window !== 'undefined' && !window.location.hostname.endsWith('.vercel.app')
+      ? `${window.location.protocol}//${window.location.hostname}:3000/api`
+      : 'https://wah4pce-merge-conflict.vercel.app/api');
   return raw.replace(/\/+$/, '');
 }
 

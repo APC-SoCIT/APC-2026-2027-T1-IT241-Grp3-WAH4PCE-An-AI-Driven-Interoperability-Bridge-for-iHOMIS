@@ -8,7 +8,7 @@ const OBJ = { bsonType: 'object' };
 const OBJN = { bsonType: ['object', 'null'] };
 const BOOL = { bsonType: 'bool' };
 const ENUM = (values) => ({ bsonType: 'string', enum: values });
-const FORMATS = ['HL7V2', 'FHIR_R4', 'CDA_R2'];
+const FORMATS = ['HL7V2', 'FHIR_R4', 'CDA_R2', 'WAHTERMELON_PARTNER'];
 const PATIENT_STATUS = ['SAVED', 'QUEUED', 'SENT', 'RECEIVED', 'REJECTED'];
 
 const idx = (key, name, unique = false) => ({ key, name, unique });

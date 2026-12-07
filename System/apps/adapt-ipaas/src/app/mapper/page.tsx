@@ -713,7 +713,8 @@ function MapperContent() {
   }, [txId]);
 
   const rawLabel = (src: string) => src === 'iHOMIS' ? 'HL7 v2 Payload' : 'FHIR R4 Bundle';
-  const transformedLabel = (dest: string) => dest === 'WAH' ? 'PH Core FHIR R4' : 'iHOMIS Format';
+  const transformedLabel = (dest: string) =>
+    dest === 'WAHTERMELON' ? 'Wahtermelon Partner API' : dest === 'WAH' ? 'PH Core FHIR R4' : 'iHOMIS Format';
 
   const txOptions = useMemo<DropdownOption[]>(
     () =>

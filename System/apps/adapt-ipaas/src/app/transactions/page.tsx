@@ -4,6 +4,7 @@ import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
 import DropdownSelect, { type DropdownOption } from '@/components/DropdownSelect';
+import AiModeSwitch from '@/components/AiModeSwitch';
 import { TransactionCards, TransactionTable, useTxMappings, type Tx } from '@/components/TransactionViews';
 
 async function safeFetch(url: string) {
@@ -27,26 +28,51 @@ const SOURCE_OPTIONS: DropdownOption[] = [
   { value: 'WAH', label: 'WAH Hospital' },
 ];
 
+const ENGINE_OPTIONS: DropdownOption[] = [
+  { value: '', label: 'All engines' },
+  { value: 'AI', label: 'AI' },
+  { value: 'Algorithm', label: 'Algorithm' },
+];
+
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Tx[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
+  const [engineFilter, setEngineFilter] = useState('');
   const [page, setPage] = useState(0);
   const limit = 15;
 
-  const fetchTransactions = async () => {
+  const buildQuery = () => {
     const params = new URLSearchParams({ limit: String(limit), offset: String(page * limit) });
     if (statusFilter) params.set('status', statusFilter);
     if (sourceFilter) params.set('source', sourceFilter);
-    const data = await safeFetch(`/api/transactions?${params.toString()}`);
+    if (engineFilter) params.set('engine', engineFilter);
+    return `/api/transactions?${params.toString()}`;
+  };
+
+  const loadTransactions = async () => {
+    const data = await safeFetch(buildQuery());
     if (data.success) { setTransactions(data.data || []); setTotal(data.total || 0); }
     setLoading(false);
   };
 
-  useEffect(() => { setLoading(true); fetchTransactions(); }, [statusFilter, sourceFilter, page]);
-  useEffect(() => { const i = setInterval(fetchTransactions, 15000); return () => clearInterval(i); }, [statusFilter, sourceFilter, page]);
+  useEffect(() => {
+    let mounted = true;
+    const url = buildQuery();
+    const run = () => {
+      safeFetch(url).then(data => {
+        if (!mounted) return;
+        if (data.success) { setTransactions(data.data || []); setTotal(data.total || 0); }
+        setLoading(false);
+      });
+    };
+    run();
+    const i = setInterval(run, 15000);
+    return () => { mounted = false; clearInterval(i); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, sourceFilter, engineFilter, page]);
 
   const totalPages = Math.ceil(total / limit);
   const txMappings = useTxMappings(transactions);
@@ -58,9 +84,10 @@ export default function TransactionsPage() {
       <PageHeader
         title="Transactions"
         subtitle={`Every record sent between iHOMIS and WAH · ${total} in total`}
+        actions={<AiModeSwitch />}
       />
 
-      <div className="relative z-20 mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div className="relative z-20 mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <DropdownSelect
           id="status-filter"
           label="Status"
@@ -75,7 +102,14 @@ export default function TransactionsPage() {
           options={SOURCE_OPTIONS}
           onChange={next => { setSourceFilter(next); setPage(0); }}
         />
-        <button type="button" onClick={() => { setLoading(true); fetchTransactions(); }} className="ipaas-btn ipaas-btn-secondary sm:col-span-2 lg:col-span-1">
+        <DropdownSelect
+          id="engine-filter"
+          label="Engine"
+          value={engineFilter}
+          options={ENGINE_OPTIONS}
+          onChange={next => { setEngineFilter(next); setPage(0); }}
+        />
+        <button type="button" onClick={() => { setLoading(true); loadTransactions(); }} className="ipaas-btn ipaas-btn-secondary sm:col-span-2 lg:col-span-1">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
           Refresh
         </button>
@@ -89,12 +123,12 @@ export default function TransactionsPage() {
         <div className="ipaas-card">
           <EmptyState
             title="No transactions match"
-            description={statusFilter || sourceFilter ? 'Try a different status or source.' : 'New transactions will appear here as soon as data is sent.'}
+            description={statusFilter || sourceFilter || engineFilter ? 'Try a different status, source, or engine.' : 'New transactions will appear here as soon as data is sent.'}
           />
         </div>
       ) : (
         <>
-          <div className="ipaas-card hidden overflow-hidden md:block"><TransactionTable list={transactions} mappings={txMappings} /></div>
+          <div className="ipaas-card hidden overflow-hidden md:block"><TransactionTable list={transactions} mappings={txMappings} showEngine /></div>
           <div className="md:hidden"><TransactionCards list={transactions} mappings={txMappings} /></div>
         </>
       )}

@@ -1,13 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { useEffect, useState, useMemo, type ReactNode } from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
 import MetricCard from '@/components/MetricCard';
 import EmptyState from '@/components/EmptyState';
-import Toast from '@/components/Toast';
-import { Switch } from '@/components/FormControls';
+import AiModeSwitch from '@/components/AiModeSwitch';
 import { TransactionCards, TransactionTable, useTxMappings, type Tx } from '@/components/TransactionViews';
 
 async function safeFetch(url: string) {
@@ -39,78 +38,26 @@ const icons = {
   code: ic(<><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></>),
 };
 
-type ToastState = { tone: 'success' | 'error'; title: string; message?: string } | null;
-
 export default function Dashboard() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [recentTx, setRecentTx] = useState<Tx[]>([]);
   const [loading, setLoading] = useState(true);
-  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
-  const [toggleLoading, setToggleLoading] = useState(false);
-  const [toast, setToast] = useState<ToastState>(null);
-  const closeToast = useCallback(() => setToast(null), []);
-
-  // Synchronous guard: state updates are async, so two fast clicks could both pass a state check.
-  const toggleInFlight = useRef(false);
-
-  const fetchToggleState = useCallback(async () => {
-    const res = await safeFetch('/api/ai-toggle');
-    if (typeof res.ai_enabled === 'boolean') setAiEnabled(res.ai_enabled);
-  }, []);
-
-  const handleToggleAI = async () => {
-    if (toggleInFlight.current || aiEnabled === null) return;
-    toggleInFlight.current = true;
-    setToggleLoading(true);
-
-    // Optimistic: move the thumb immediately instead of waiting for the database round-trip,
-    // then roll back if the save fails so the UI never disagrees with the stored mode.
-    const previous = aiEnabled;
-    const next = !previous;
-    setAiEnabled(next);
-    try {
-      const res = await fetch('/api/ai-toggle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ai_enabled: next }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || data?.success === false) throw new Error('request failed');
-      setToast({
-        tone: 'success',
-        title: 'Saved',
-        message: next ? 'AI will now transform new records.' : 'The algorithm will now transform new records.',
-      });
-    } catch {
-      setAiEnabled(previous);
-      setToast({ tone: 'error', title: 'Not saved', message: 'The setting did not change. Check your connection and try again.' });
-    } finally {
-      toggleInFlight.current = false;
-      setToggleLoading(false);
-    }
-  };
-
-  const fetchData = async () => {
-    const [metricsData, txData] = await Promise.all([
-      safeFetch('/api/metrics'), safeFetch('/api/transactions?limit=50'),
-    ]);
-    if (metricsData.success) setMetrics(metricsData.metrics);
-    if (txData.success) setRecentTx(txData.data || []);
-    setLoading(false);
-  };
-
-  // Mirror of aiEnabled for timer callbacks (they would otherwise read a stale closure value).
-  const aiEnabledRef = useRef<boolean | null>(null);
-  useEffect(() => { aiEnabledRef.current = aiEnabled; }, [aiEnabled]);
 
   useEffect(() => {
-    fetchToggleState();
-    fetchData();
-    const i = setInterval(fetchData, 10000);
-    // If the first mode request failed, keep retrying so the switch never stays disabled forever.
-    const retryMode = setInterval(() => { if (aiEnabledRef.current === null) fetchToggleState(); }, 3000);
-    return () => { clearInterval(i); clearInterval(retryMode); };
-  }, [fetchToggleState]);
+    let active = true;
+    const load = async () => {
+      const [metricsData, txData] = await Promise.all([
+        safeFetch('/api/metrics'), safeFetch('/api/transactions?limit=50'),
+      ]);
+      if (!active) return;
+      if (metricsData.success) setMetrics(metricsData.metrics);
+      if (txData.success) setRecentTx(txData.data || []);
+      setLoading(false);
+    };
+    load();
+    const i = setInterval(load, 10000);
+    return () => { active = false; clearInterval(i); };
+  }, []);
 
   const txMappings = useTxMappings(recentTx);
 
@@ -129,17 +76,7 @@ export default function Dashboard() {
       <PageHeader
         title="Dashboard"
         subtitle="See how health data is moving between iHOMIS and WAH right now."
-        actions={
-          <Switch
-            checked={aiEnabled === true}
-            onChange={handleToggleAI}
-            disabled={aiEnabled === null}
-            busy={toggleLoading}
-            label="Transformation mode"
-            offLabel="Algorithm"
-            onLabel="AI"
-          />
-        }
+        actions={<AiModeSwitch />}
       />
 
       {loading ? (
@@ -190,7 +127,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {toast && <Toast tone={toast.tone} title={toast.title} message={toast.message} onClose={closeToast} />}
     </AppShell>
   );
 }

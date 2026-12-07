@@ -155,7 +155,7 @@ export function TransactionCard({ tx, mapping }: { tx: Tx; mapping?: Mapping }) 
         <StatusBadge status={tx.status} />
       </div>
       <p className="mt-1 text-[16px] text-ink-2">
-        {tx.source_system} to {tx.destination_system} · {dirFormat(tx.destination_format)}
+        {tx.source_system} to {tx.destination_system} · {dirFormat(tx.destination_format)}{tx.transform_engine ? ` · ${tx.transform_engine}` : ''}
       </p>
       <p className={`mt-1 whitespace-normal break-words text-[14px] leading-snug ${failed ? 'font-medium text-danger-fg' : 'text-ink-2'}`}>
         Sent {formatWhen(tx.created_at)} · {statusNote(tx, mapping)}

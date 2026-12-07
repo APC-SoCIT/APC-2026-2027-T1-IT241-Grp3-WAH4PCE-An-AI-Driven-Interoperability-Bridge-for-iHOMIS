@@ -13,12 +13,14 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const source = searchParams.get('source');
+    const engine = searchParams.get('engine');
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
 
     const filter: Record<string, string> = {};
     if (status) filter.status = status;
     if (source) filter.source_system = source;
+    if (engine) filter.transform_engine = engine;
 
     const col = await getCollection('adapt_transaction_logs');
     const [data, count] = await Promise.all([

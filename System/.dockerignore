@@ -28,6 +28,7 @@ node_modules
 **/*.xlsx
 **/*.zip
 diagrams
+docs
 AIConsultationForDiagrams
 database
 build_assets

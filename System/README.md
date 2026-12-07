@@ -340,7 +340,7 @@ Any record you create in the UI is stored in MongoDB. You can inspect it with `d
 
 ### Production / Proxmox deployment
 
-See [DEPLOY_PROXMOX.md](DEPLOY_PROXMOX.md). `docker compose up -d --build` also starts the `mongo` service for you; copy `apps/adapt-ipaas/.env.production.example` to `.env.production` first.
+See [DEPLOY_PROXMOX.md](docs/guides/DEPLOY_PROXMOX.md). `docker compose up -d --build` also starts the `mongo` service for you; copy `apps/adapt-ipaas/.env.production.example` to `.env.production` first.
 
 ---
 

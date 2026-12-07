@@ -6,7 +6,7 @@ import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
 import { normalizeSystem, directionOf, SYSTEM_WAH, SYSTEM_WAHTERMELON } from '@/lib/systems';
 import { getGatewaySettings, recordGatewayLog } from '@/lib/batch1';
-import { forwardToWahtermelon, buildWahtermelonPayload, normalizeWahtermelonPayload, type WahtermelonForwardResult } from '@/lib/wahtermelon';
+import { forwardToWahtermelon, buildWahtermelonPayload, normalizeWahtermelonPayload, type WahtermelonForwardResult, type WahtermelonOptions } from '@/lib/wahtermelon';
 import {
   enforceRateLimit,
   getClientIp,
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
       request_id?: string;
       ipaas_transaction_id?: string;
       webhook_url?: string;
-      wahtermelon_options?: Record<string, unknown>;
+      wahtermelon_options?: WahtermelonOptions;
       version_etag?: unknown;
     };
 
@@ -298,19 +298,19 @@ export async function POST(request: NextRequest) {
           console.warn(`[System (Internal)] AI failed for Wahtermelon: ${transformResult.error}. Using deterministic Wahtermelon builder.`);
           transformResult = {
             success: true,
-            data: buildWahtermelonPayload(payload, body.wahtermelon_options),
+            data: buildWahtermelonPayload(payload, body.wahtermelon_options as WahtermelonOptions | undefined),
             error: null,
             usedModel: 'Wahtermelon Partner Fallback Mapper',
           };
           transformEngine = 'Algorithm';
         } else {
           // Enforce Partner Dictionary codes & UI overrides on AI output
-          transformResult.data = normalizeWahtermelonPayload(transformResult.data, payload, body.wahtermelon_options);
+          transformResult.data = normalizeWahtermelonPayload(transformResult.data, payload, body.wahtermelon_options as WahtermelonOptions | undefined);
         }
       } else {
         transformResult = {
           success: true,
-          data: buildWahtermelonPayload(payload, body.wahtermelon_options),
+          data: buildWahtermelonPayload(payload, body.wahtermelon_options as WahtermelonOptions | undefined),
           error: null,
           usedModel: 'Wahtermelon Partner Deterministic Mapper',
         };
@@ -416,7 +416,7 @@ export async function POST(request: NextRequest) {
       forwardingDetail = await forwardToWahtermelon(
         transformResult.data ?? {},
         original_json || rawPayloadForDb,
-        body.wahtermelon_options as Record<string, unknown> | undefined
+        body.wahtermelon_options as WahtermelonOptions | undefined
       );
       forwardSuccess = forwardingDetail.success;
       forwardError = forwardingDetail.error ? sanitizeExternalError(forwardingDetail.error) : '';

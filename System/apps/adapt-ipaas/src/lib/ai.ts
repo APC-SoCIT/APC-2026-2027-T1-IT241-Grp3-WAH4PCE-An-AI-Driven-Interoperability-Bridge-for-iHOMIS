@@ -7,11 +7,11 @@ const groq = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_
 // Model fallback chain — try Gemini first, then juggle to Groq
 export const MODEL_FALLBACKS = [
   { provider: 'gemini', model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite' },
-  { provider: 'gemini', model: 'gemini-2.5-flash-lite' },
-  { provider: 'gemini', model: 'gemini-2.5-flash' },
-  { provider: 'groq', model: 'llama-3.3-70b-versatile' },
-  { provider: 'groq', model: 'mixtral-8x7b-32768' },
-  { provider: 'groq', model: 'llama3-70b-8192' }
+  { provider: 'gemini', model: 'gemini-flash-latest' },
+  { provider: 'gemini', model: 'gemini-flash-lite-latest' },
+  { provider: 'gemini', model: 'gemini-3-flash-preview' },
+  { provider: 'groq', model: 'openai/gpt-oss-120b' },
+  { provider: 'groq', model: 'qwen/qwen3.8-27b' },
 ];
 
 // ============================================

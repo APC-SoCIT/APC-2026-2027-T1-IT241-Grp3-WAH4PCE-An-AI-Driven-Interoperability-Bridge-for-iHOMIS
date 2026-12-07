@@ -79,20 +79,23 @@ export default function IncomingRequestsPage() {
         return;
       }
 
-      // Send data to iPaaS for transformation and delivery to WAH
-      const ipaasRes = await fetch(`${getIpaasUrl()}/ingest`, {
+      // Send data to iPaaS via server-side proxy (attaches X-API-Key & payload consent)
+      const ipaasRes = await fetch('/api/ipaas-proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          source_system: 'iHOMIS',
-          destination_system: 'WAH',
-          source_format: 'HL7V2',
-          destination_format: 'FHIR_R4',
-          payload: matchedPatient.hl7v2_payload || matchedPatient,
-          original_json: matchedPatient.hl7v2_payload || matchedPatient,
-          consent_signed: true, // verified above
-          request_id: req.request_id || req.id,
-          ipaas_transaction_id: req.ipaas_transaction_id,
+          action: 'ingest',
+          data: {
+            source_system: 'iHOMIS',
+            destination_system: 'WAH',
+            source_format: 'HL7V2',
+            destination_format: 'FHIR_R4',
+            payload: matchedPatient.hl7v2_payload || matchedPatient,
+            original_json: matchedPatient.hl7v2_payload || matchedPatient,
+            consent_signed: true, // verified above
+            request_id: req.request_id || req.id,
+            ipaas_transaction_id: req.ipaas_transaction_id,
+          },
         }),
       });
 
@@ -124,14 +127,17 @@ export default function IncomingRequestsPage() {
 
     // Notify iPaaS of decline
     try {
-      await fetch(`${getIpaasUrl()}/decline`, {
+      await fetch('/api/ipaas-proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          request_id: req.request_id || req.id,
-          destination_system: 'WAH',
-          ipaas_transaction_id: req.ipaas_transaction_id,
-          message: 'Request declined by iHOMIS.',
+          action: 'decline',
+          data: {
+            request_id: req.request_id || req.id,
+            destination_system: 'WAH',
+            ipaas_transaction_id: req.ipaas_transaction_id,
+            message: 'Request declined by iHOMIS.',
+          },
         }),
       });
     } catch (e) {

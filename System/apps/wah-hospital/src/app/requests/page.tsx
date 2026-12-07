@@ -73,20 +73,23 @@ export default function RequestsPage() {
         return;
       }
 
-      // 2. Send to iPaaS for ingestion
-      const ipaasRes = await fetch(`${getIpaasUrl()}/ingest`, {
+      // 2. Send to iPaaS via server-side proxy (attaches X-API-Key & payload consent)
+      const ipaasRes = await fetch('/api/ipaas-proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          source_system: 'WAH',
-          destination_system: req.requesting_org,
-          source_format: 'FHIR_R4',
-          destination_format: req.destination_format,
-          payload: fhirData,
-          original_json: patientData,
-          consent_signed: true, // verified above
-          request_id: req.id,
-          ipaas_transaction_id: req.ipaas_transaction_id,
+          action: 'ingest',
+          data: {
+            source_system: 'WAH',
+            destination_system: req.requesting_org,
+            source_format: 'FHIR_R4',
+            destination_format: req.destination_format,
+            payload: fhirData,
+            original_json: patientData,
+            consent_signed: true, // verified above
+            request_id: req.id,
+            ipaas_transaction_id: req.ipaas_transaction_id,
+          },
         }),
       });
 
@@ -121,14 +124,17 @@ export default function RequestsPage() {
 
     // 2. Notify Portal via iPaaS
     try {
-      await fetch(`${getIpaasUrl()}/decline`, {
+      await fetch('/api/ipaas-proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          request_id: req.id,
-          destination_system: req.requesting_org,
-          ipaas_transaction_id: req.ipaas_transaction_id,
-          message: 'Request declined by WAH Hospital.',
+          action: 'decline',
+          data: {
+            request_id: req.id,
+            destination_system: req.requesting_org,
+            ipaas_transaction_id: req.ipaas_transaction_id,
+            message: 'Request declined by WAH Hospital.',
+          },
         }),
       });
     } catch (e) {

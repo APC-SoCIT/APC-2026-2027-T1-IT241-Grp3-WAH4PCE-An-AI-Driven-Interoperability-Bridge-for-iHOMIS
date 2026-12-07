@@ -28,9 +28,11 @@ export async function POST(request: NextRequest) {
 
     // Forward request to iPaaS to fetch from WAH
     try {
+      const ipaasHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (process.env.IPAAS_API_KEY) ipaasHeaders['X-API-Key'] = process.env.IPAAS_API_KEY;
       const ipaasRes = await fetch(`${IPAAS_URL}/request`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: ipaasHeaders,
         body: JSON.stringify({
           requesting_org: 'iHOMIS',
           requesting_org_id: 'IHOMIS-001',

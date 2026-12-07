@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const sourcePayload =
+    const basePayload =
       patient.hl7v2_payload && typeof patient.hl7v2_payload === 'object'
         ? (patient.hl7v2_payload as Record<string, unknown>)
         : {
@@ -72,11 +72,15 @@ export async function POST(request: NextRequest) {
             diagnosis_desc: patient.diagnosis_desc,
             priority: patient.priority,
           };
+    const sourcePayload = { ...basePayload, consent: { signed: true, act: 'RA-10173' } };
 
     const ipaasUrl = resolveIpaasUrl();
+    const ipaasHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (process.env.IPAAS_API_KEY) ipaasHeaders['X-API-Key'] = process.env.IPAAS_API_KEY;
+
     const ipaasRes = await fetch(`${ipaasUrl}/ingest`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: ipaasHeaders,
       body: JSON.stringify({
         source_system: 'iHOMIS',
         destination_system: 'WAHTERMELON',

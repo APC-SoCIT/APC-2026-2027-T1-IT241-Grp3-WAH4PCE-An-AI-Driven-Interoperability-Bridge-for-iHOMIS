@@ -26,13 +26,21 @@ export default function RecordsPage() {
 
   const showToast = (type: 'success'|'error', msg: string) => { setToast({ type, msg }); setTimeout(() => setToast(null), 4000); };
 
-  useEffect(() => { fetchRecords(); }, []);
-
   const fetchRecords = async () => {
     const data = await safeFetch('/api/patients?status=SAVED');
     setRecords(data.data || []);
     setLoading(false);
   };
+
+  useEffect(() => {
+    let active = true;
+    safeFetch('/api/patients?status=SAVED').then((data) => {
+      if (!active) return;
+      setRecords(data.data || []);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const handleDelete = async () => {
     if (!deleteModal) return;
@@ -95,6 +103,11 @@ export default function RecordsPage() {
                   <div><span style={{ color: 'var(--color-text-muted)' }}>Created:</span> <strong>{new Date(rec.created_at).toLocaleDateString()}</strong></div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {rec.consent_signed && (
+                    <a href={`/wahtermelon?patientId=${encodeURIComponent(rec.id)}`} className="portal-btn portal-btn-teal text-xs px-3 py-1.5">
+                      Send to Wahtermelon
+                    </a>
+                  )}
                   <button onClick={() => setDeleteModal(rec.id)} className="portal-btn portal-btn-danger text-xs px-3 py-1.5">Delete</button>
                   <button onClick={() => setViewId(viewId === rec.id ? null : rec.id)}
                     className="text-xs font-medium flex items-center gap-1 ml-auto" style={{ color: 'var(--color-accent-bright)' }}>

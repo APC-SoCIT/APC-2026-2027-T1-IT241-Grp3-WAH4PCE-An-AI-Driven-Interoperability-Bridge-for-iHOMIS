@@ -11,11 +11,13 @@
 
 export const SYSTEM_WAH = 'WAH';
 export const SYSTEM_IHOMIS = 'iHOMIS';
+export const SYSTEM_WAHTERMELON = 'WAHTERMELON';
 
 export type TransferDirection = 'wah_to_ihomis' | 'ihomis_to_wah' | 'other';
 
 const WAH_ALIASES = new Set(['wah', 'wahhospital']);
 const IHOMIS_ALIASES = new Set(['ihomis', 'ihomisportal', 'orgportal']);
+const WAHTERMELON_ALIASES = new Set(['wahtermelon', 'watermelon', 'wahpartner', 'eduwah']);
 
 /** Lowercase and drop separators so "WAH_HOSPITAL", "wah-hospital" and "Wah Hospital" compare equal. */
 function key(name: string): string {
@@ -28,6 +30,7 @@ export function normalizeSystem(name: unknown): string {
   const k = key(trimmed);
   if (WAH_ALIASES.has(k)) return SYSTEM_WAH;
   if (IHOMIS_ALIASES.has(k)) return SYSTEM_IHOMIS;
+  if (WAHTERMELON_ALIASES.has(k)) return SYSTEM_WAHTERMELON;
   return trimmed;
 }
 

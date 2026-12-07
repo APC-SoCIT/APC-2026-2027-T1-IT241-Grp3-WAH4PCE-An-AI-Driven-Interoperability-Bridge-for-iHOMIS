@@ -4,8 +4,9 @@ import { transformWithAI, getTransformDirection } from '@/lib/ai';
 import type { DataFormat } from '@/lib/ai';
 import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
-import { normalizeSystem, directionOf, SYSTEM_WAH } from '@/lib/systems';
+import { normalizeSystem, directionOf, SYSTEM_WAH, SYSTEM_WAHTERMELON } from '@/lib/systems';
 import { getGatewaySettings, recordGatewayLog } from '@/lib/batch1';
+import { forwardToWahtermelon, type WahtermelonForwardResult } from '@/lib/wahtermelon';
 
 /**
  * Check the AI toggle setting from MongoDB.
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     // Determine formats (default to legacy behavior if not specified)
     const sourceFormat: DataFormat = rawSourceFormat || (source_system === SYSTEM_WAH ? 'FHIR_R4' : 'HL7V2');
-    const destFormat: DataFormat = rawDestFormat || (destination_system === SYSTEM_WAH ? 'FHIR_R4' : 'HL7V2');
+    const destFormat: DataFormat = rawDestFormat || (destination_system === SYSTEM_WAH || destination_system === SYSTEM_WAHTERMELON ? 'FHIR_R4' : 'HL7V2');
 
     if (source_system === destination_system) {
       return NextResponse.json(
@@ -301,35 +302,46 @@ export async function POST(request: NextRequest) {
           : 'http://localhost:3001/api/webhook');
       return url.replace(/\/+$/, '');
     };
-    const webhookUrl = resolveWebhookUrl();
-
     let forwardSuccess = false;
     let forwardError = '';
+    let forwardingDetail: WahtermelonForwardResult | undefined;
 
-    try {
-      const forwardResponse = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          transaction_id: transactionId,
-          source_system,
-          payload: transformResult.data,
-          raw_source_payload: original_json || rawPayloadForDb,
-          request_id,
-          // Consent was verified at the gate above; tell the receiver so it does not
-          // have to (wrongly) assume "no consent" for a record the iPaaS already authorized.
-          consent_signed: true,
-          direction: direction_label,
-        }),
-      });
+    if (destination_system === SYSTEM_WAHTERMELON && !body.webhook_url) {
+      forwardingDetail = await forwardToWahtermelon(
+        transformResult.data ?? {},
+        original_json || rawPayloadForDb,
+        body.wahtermelon_options
+      );
+      forwardSuccess = forwardingDetail.success;
+      forwardError = forwardingDetail.error || '';
+    } else {
+      const webhookUrl = resolveWebhookUrl();
 
-      forwardSuccess = forwardResponse.ok;
-      if (!forwardSuccess) {
-        forwardError = `Webhook returned ${forwardResponse.status}`;
+      try {
+        const forwardResponse = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            transaction_id: transactionId,
+            source_system,
+            payload: transformResult.data,
+            raw_source_payload: original_json || rawPayloadForDb,
+            request_id,
+            // Consent was verified at the gate above; tell the receiver so it does not
+            // have to (wrongly) assume "no consent" for a record the iPaaS already authorized.
+            consent_signed: true,
+            direction: direction_label,
+          }),
+        });
+
+        forwardSuccess = forwardResponse.ok;
+        if (!forwardSuccess) {
+          forwardError = `Webhook returned ${forwardResponse.status}`;
+        }
+      } catch (err) {
+        forwardError = err instanceof Error ? err.message : 'Webhook request failed';
+        console.warn(`[External Microservice (ADAPT)] Forward to ${destination_system} failed: ${forwardError}`);
       }
-    } catch (err) {
-      forwardError = err instanceof Error ? err.message : 'Webhook request failed';
-      console.warn(`[External Microservice (ADAPT)] Forward to ${destination_system} failed: ${forwardError}`);
     }
 
     // --- 7. Update MongoDB with final status ---
@@ -356,6 +368,7 @@ export async function POST(request: NextRequest) {
       status: finalStatus,
       message: `Data transformed (${sourceFormat}→${destFormat}) and ${forwardSuccess ? 'forwarded' : 'stored'} successfully`,
       forwarded: forwardSuccess,
+      ...(forwardingDetail ? { forwarding_detail: forwardingDetail } : {}),
     });
 
   } catch (error) {

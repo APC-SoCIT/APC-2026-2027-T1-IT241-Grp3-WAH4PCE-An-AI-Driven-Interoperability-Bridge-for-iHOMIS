@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
     const gwSettings = await getGatewaySettings();
     const validation = gwSettings.validatorDisabled
       ? { valid: true, errors: [] }
-      : validateTransformation(transformResult.data, direction);
+      : validateTransformation(transformResult.data ?? {}, direction);
 
     if (!validation.valid) {
       const errorMsg = `Validation errors: ${validation.errors.join('; ')}`;

@@ -91,9 +91,21 @@ export default function PractitionersPage() {
       {error && <Alert tone="error" title="Error" className="mb-4">{error}</Alert>}
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <MetricCard label="Providers" value={filteredProviders.length} />
-        <MetricCard label="Active Providers" value={activeProvidersCount} tone="success" />
-        <MetricCard label="Practitioners" value={totalPractitioners} tone="info" />
+        <MetricCard
+          label="Providers"
+          value={filteredProviders.length}
+          icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /></svg>}
+        />
+        <MetricCard
+          label="Active Providers"
+          value={activeProvidersCount}
+          icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="8 12.5 11 15.5 16 9" /></svg>}
+        />
+        <MetricCard
+          label="Practitioners"
+          value={totalPractitioners}
+          icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>}
+        />
       </div>
 
       <div className="ipaas-card mb-6 flex flex-wrap items-center gap-3 p-4">

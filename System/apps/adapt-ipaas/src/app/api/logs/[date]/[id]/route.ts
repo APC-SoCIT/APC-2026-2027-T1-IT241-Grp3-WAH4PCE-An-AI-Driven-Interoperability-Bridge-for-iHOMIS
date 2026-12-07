@@ -1,26 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { findOneDoc } from '@/lib/mongodb';
-import { LOGS_COL, type GatewayLogRecord } from '@/lib/batch1';
+import { fail, LOGS_COL, ok, type GatewayLogRecord } from '@/lib/batch1';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ date: string; id: string }> }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ date: string; id: string }> }) {
   try {
-    const { date, id } = await context.params;
+    const { date, id } = await params;
     const log = await findOneDoc<GatewayLogRecord>(LOGS_COL, { date, id });
-    if (!log) {
-      return NextResponse.json({ success: false, error: 'Log entry not found' }, { status: 404 });
-    }
-    return NextResponse.json({
-      success: true,
-      data: {
-        id: log.id,
-        timestamp: log.timestamp,
-        content: log.content,
-      },
-    });
-  } catch (error) {
-    console.error('[Log detail GET] error:', error);
-    return NextResponse.json({ success: false, error: 'Failed to load log detail' }, { status: 500 });
-  }
+    return log ? ok({ id: log.id, timestamp: log.timestamp, content: log.content }) : fail('Log entry not found', 404);
+  } catch (e) { console.error('[Log detail]', e); return fail('Failed to load log detail'); }
 }

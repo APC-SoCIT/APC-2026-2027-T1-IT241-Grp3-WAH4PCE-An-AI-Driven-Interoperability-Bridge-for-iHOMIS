@@ -1,88 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findOneDoc, getCollection, updateById } from '@/lib/mongodb';
-import { PROVIDERS_COL, recordGatewayLog, type ProviderRecord } from '@/lib/batch1';
+import { fail, ok, PROVIDERS_COL, recordGatewayLog, type ProviderRecord } from '@/lib/batch1';
 
 export const dynamic = 'force-dynamic';
+type Ctx = { params: Promise<{ id: string }> };
+const PATCH_KEYS = ['name', 'type', 'facilityCode', 'location', 'baseUrl', 'practitionerListEndpoint', 'gatewayAuthKey', 'practitionerList', 'isActive'];
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(_req: NextRequest, { params }: Ctx) {
   try {
-    const { id } = await context.params;
-    const provider = await findOneDoc<ProviderRecord>(PROVIDERS_COL, { id });
-    if (!provider) {
-      return NextResponse.json({ success: false, error: 'Provider not found' }, { status: 404 });
-    }
-    return NextResponse.json({ success: true, data: provider });
-  } catch (error) {
-    console.error('[Provider GET] error:', error);
-    return NextResponse.json({ success: false, error: 'Failed to fetch provider' }, { status: 500 });
-  }
+    const provider = await findOneDoc<ProviderRecord>(PROVIDERS_COL, { id: (await params).id });
+    return provider ? ok(provider) : fail('Provider not found', 404);
+  } catch (e) { console.error('[Provider GET]', e); return fail('Failed to fetch provider'); }
 }
 
-export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function PUT(request: NextRequest, { params }: Ctx) {
   const started = Date.now();
   try {
-    const { id } = await context.params;
+    const { id } = await params;
     const body = await request.json();
+    const fields: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    for (const k of PATCH_KEYS) if (body[k] !== undefined) fields[k] = body[k];
 
-    const updateFields: Record<string, unknown> = {
-      updatedAt: new Date().toISOString(),
-    };
-    for (const key of [
-      'name',
-      'type',
-      'facilityCode',
-      'location',
-      'baseUrl',
-      'practitionerListEndpoint',
-      'gatewayAuthKey',
-      'practitionerList',
-      'isActive',
-    ]) {
-      if (body[key] !== undefined) updateFields[key] = body[key];
-    }
+    const updated = await updateById<ProviderRecord>(PROVIDERS_COL, id, fields);
+    if (!updated) return fail('Provider not found', 404);
 
-    const updated = await updateById<ProviderRecord>(PROVIDERS_COL, id, updateFields);
-    if (!updated) {
-      return NextResponse.json({ success: false, error: 'Provider not found' }, { status: 404 });
-    }
-
-    await recordGatewayLog({
-      method: 'PUT',
-      url: `/api/providers/${id}`,
-      statusCode: 200,
-      durationMs: Date.now() - started,
-      providerId: id,
-      responseBody: { id, updated: true },
-    });
-
-    return NextResponse.json({ success: true, data: updated });
-  } catch (error) {
-    console.error('[Provider PUT] error:', error);
-    return NextResponse.json({ success: false, error: 'Failed to update provider' }, { status: 500 });
-  }
+    await recordGatewayLog({ method: 'PUT', url: `/api/providers/${id}`, statusCode: 200, durationMs: Date.now() - started, providerId: id, responseBody: { id, updated: true } });
+    return ok(updated);
+  } catch (e) { console.error('[Provider PUT]', e); return fail('Failed to update provider'); }
 }
 
-export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const started = Date.now();
   try {
-    const { id } = await context.params;
-    const col = await getCollection<ProviderRecord>(PROVIDERS_COL);
-    const res = await col.deleteOne({ id });
-    if (res.deletedCount === 0) {
-      return NextResponse.json({ success: false, error: 'Provider not found' }, { status: 404 });
-    }
-
-    await recordGatewayLog({
-      method: 'DELETE',
-      url: `/api/providers/${id}`,
-      statusCode: 204,
-      durationMs: Date.now() - started,
-      providerId: id,
-    });
-
+    const { id } = await params;
+    const res = await (await getCollection<ProviderRecord>(PROVIDERS_COL)).deleteOne({ id });
+    if (res.deletedCount === 0) return fail('Provider not found', 404);
+    await recordGatewayLog({ method: 'DELETE', url: `/api/providers/${id}`, statusCode: 204, durationMs: Date.now() - started, providerId: id });
     return new NextResponse(null, { status: 204 });
-  } catch (error) {
-    console.error('[Provider DELETE] error:', error);
-    return NextResponse.json({ success: false, error: 'Failed to delete provider' }, { status: 500 });
-  }
+  } catch (e) { console.error('[Provider DELETE]', e); return fail('Failed to delete provider'); }
 }

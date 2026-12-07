@@ -4,17 +4,24 @@ import { useCallback, useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
+import DropdownSelect from '@/components/DropdownSelect';
 import EmptyState from '@/components/EmptyState';
 import Alert from '@/components/Alert';
 import { apiJson } from '@/lib/api-client';
 
+const LOGS_PAGE_SIZE = 15;
+
 interface LogDate { date: string; count: number }
 interface LogSummary { id: string; timestamp: string; method: string; url: string; statusCode: number; durationMs: number }
 interface LogDetail { id: string; timestamp: string; content: string }
+interface LogsPageResponse { logs: LogSummary[]; total: number; page: number; limit: number; totalPages: number }
 
 export default function SystemLogsPage() {
   const [dates, setDates] = useState<LogDate[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [logs, setLogs] = useState<LogSummary[]>([]);
   const [selectedLog, setSelectedLog] = useState<LogDetail | null>(null);
   const [loadingDates, setLoadingDates] = useState(true);
@@ -25,20 +32,23 @@ export default function SystemLogsPage() {
     try {
       const list = await apiJson<LogDate[]>('/api/logs/dates');
       setDates(list);
-      const target = selectedDate || list[0]?.date || null;
+      const target = selectedDate || list[0]?.date || '';
       if (target) {
         setSelectedDate(target);
-        setLogs((await apiJson<{ logs: LogSummary[] }>(`/api/logs/${target}?limit=50`)).logs || []);
+        const data = await apiJson<LogsPageResponse>(`/api/logs/${target}?page=${page}&limit=${LOGS_PAGE_SIZE}`);
+        setLogs(data.logs || []);
+        setTotal(data.total ?? 0);
+        setTotalPages(data.totalPages ?? 1);
       }
       setError(null);
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load logs'); }
     finally { setLoadingDates(false); setLoadingLogs(false); }
-  }, [selectedDate]);
+  }, [selectedDate, page]);
 
   useEffect(() => {
     let cancelled = false;
     apiJson<LogDate[]>('/api/logs/dates')
-      .then(list => { if (!cancelled) { setDates(list); setSelectedDate(prev => prev || list[0]?.date || null); setError(null); } })
+      .then(list => { if (!cancelled) { setDates(list); setSelectedDate(prev => prev || list[0]?.date || ''); setError(null); } })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load logs'); })
       .finally(() => { if (!cancelled) setLoadingDates(false); });
     return () => { cancelled = true; };
@@ -47,17 +57,27 @@ export default function SystemLogsPage() {
   useEffect(() => {
     if (!selectedDate) return;
     let cancelled = false;
-    apiJson<{ logs: LogSummary[] }>(`/api/logs/${selectedDate}?limit=50`)
-      .then(data => { if (!cancelled) { setLogs(data.logs || []); setSelectedLog(null); } })
+    apiJson<LogsPageResponse>(`/api/logs/${selectedDate}?page=${page}&limit=${LOGS_PAGE_SIZE}`)
+      .then(data => {
+        if (!cancelled) {
+          setLogs(data.logs || []);
+          setTotal(data.total ?? 0);
+          setTotalPages(data.totalPages ?? 1);
+          setSelectedLog(null);
+        }
+      })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load logs'); })
       .finally(() => { if (!cancelled) setLoadingLogs(false); });
     return () => { cancelled = true; };
-  }, [selectedDate]);
+  }, [selectedDate, page]);
 
   const openDetail = (id: string) => {
     if (!selectedDate) return;
     apiJson<LogDetail>(`/api/logs/${selectedDate}/${id}`).then(setSelectedLog).catch(() => {});
   };
+
+  const from = total === 0 ? 0 : (page - 1) * LOGS_PAGE_SIZE + 1;
+  const to = Math.min(page * LOGS_PAGE_SIZE, total);
 
   return (
     <AppShell>
@@ -67,29 +87,22 @@ export default function SystemLogsPage() {
       />
       {error && <Alert tone="error" title="Error" className="mb-4">{error}</Alert>}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-3">
-          <SectionCard title="Log Dates" flush>
-            {loadingDates ? <p className="p-4 text-ink-2">Loading dates...</p> : dates.length === 0 ? (
-              <p className="p-4 text-[14px] text-ink-2">No log dates recorded yet.</p>
-            ) : (
-              <div className="divide-y divide-line-soft">
-                {dates.map(d => (
-                  <button
-                    key={d.date} type="button" onClick={() => setSelectedDate(d.date)}
-                    className={`flex w-full items-center justify-between px-4 py-3 text-left text-[14px] ${selectedDate === d.date ? 'bg-brand-tint font-bold text-brand-hover' : 'hover:bg-canvas'}`}
-                  >
-                    <span>{d.date}</span>
-                    <span className="rounded-full bg-lavender px-2.5 py-0.5 text-[12px] font-semibold text-ink">{d.count}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </SectionCard>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-64">
+          <DropdownSelect
+            id="log-date-filter"
+            label="Log Date"
+            value={selectedDate}
+            disabled={loadingDates || dates.length === 0}
+            options={dates.length > 0 ? dates.map(d => ({ value: d.date, label: `${d.date} (${d.count})` })) : [{ value: '', label: loadingDates ? 'Loading dates...' : 'No log dates' }]}
+            onChange={val => { setSelectedDate(val); setPage(1); setSelectedLog(null); }}
+          />
         </div>
+      </div>
 
-        <div className={selectedLog ? 'lg:col-span-5' : 'lg:col-span-9'}>
-          <SectionCard title={selectedDate ? `Logs — ${selectedDate}` : 'Audit Entries'} flush>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className={selectedLog ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          <SectionCard title={selectedDate ? `Logs — ${selectedDate}` : 'Audit Entries'} subtitle={total > 0 ? `${total} entries` : undefined} flush>
             {loadingLogs ? <p className="p-6 text-ink-2">Loading entries...</p> : logs.length === 0 ? (
               <EmptyState title="No system logs yet" description="API calls to ingest, providers, API keys, and settings will appear here." />
             ) : (
@@ -113,6 +126,15 @@ export default function SystemLogsPage() {
               </div>
             )}
           </SectionCard>
+          {totalPages > 1 && (
+            <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[14px] text-ink-2">Showing {from} to {to} of {total} logs</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1} className="ipaas-btn ipaas-btn-secondary">Previous</button>
+                <button type="button" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page >= totalPages} className="ipaas-btn ipaas-btn-secondary">Next</button>
+              </div>
+            </nav>
+          )}
         </div>
 
         {selectedLog && (

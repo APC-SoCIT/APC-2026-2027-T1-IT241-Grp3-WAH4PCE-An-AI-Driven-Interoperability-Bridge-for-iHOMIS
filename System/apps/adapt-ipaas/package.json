@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -n \"next,go-mapper\" -c \"blue,green\" \"next dev --port 3000\" \"go run ./go-mapper/main.go\"",
-    "build": "next build",
+    "dev": "concurrently -n \"next,go-mapper\" -c \"blue,green\" \"next dev --webpack --port 3000\" \"go run ./go-mapper/main.go\"",
+    "build": "next build --webpack",
     "start": "next start --port 3000",
     "lint": "eslint"
   },

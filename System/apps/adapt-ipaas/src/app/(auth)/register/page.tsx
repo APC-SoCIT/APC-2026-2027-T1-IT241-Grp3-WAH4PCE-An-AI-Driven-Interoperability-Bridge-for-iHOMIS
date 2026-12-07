@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Alert from "@/components/Alert";
-import { TextField } from "@/components/FormControls";
+import { TextField, PasswordField } from "@/components/FormControls";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 
@@ -13,7 +13,6 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -51,7 +50,6 @@ export default function RegisterPage() {
   };
 
   const mismatch = error === "Passwords do not match";
-  const pwType = showPassword ? "text" : "password";
 
   return (
     <div>
@@ -71,23 +69,13 @@ export default function RegisterPage() {
         <TextField id="email" label="Email address" type="email" autoComplete="email"
           value={email} onChange={(e) => setEmail(e.target.value)}
           helper="Use the email your facility gave you." required disabled={loading} />
-        <TextField id="password" label="Password" type={pwType} autoComplete="new-password"
+        <PasswordField id="password" label="Password" autoComplete="new-password"
           value={password} onChange={(e) => setPassword(e.target.value)}
           helper="Passwords are case sensitive." required disabled={loading} />
-        <TextField id="confirmPassword" label="Confirm password" type={pwType} autoComplete="new-password"
+        <PasswordField id="confirmPassword" label="Confirm password" autoComplete="new-password"
           value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
           error={mismatch ? "The two passwords do not match. Type them again." : undefined}
           required disabled={loading} />
-
-        <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-3 text-[16px] text-ink">
-          <input
-            type="checkbox"
-            checked={showPassword}
-            onChange={(e) => setShowPassword(e.target.checked)}
-            className="h-6 w-6 shrink-0 cursor-pointer accent-brand"
-          />
-          Show password
-        </label>
 
         <button type="submit" disabled={loading} className="ipaas-btn ipaas-btn-primary w-full">
           {loading ? "Creating account…" : "Create account"}

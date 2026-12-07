@@ -1,4 +1,6 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+'use client';
+
+import { useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 
 interface FieldShellProps {
   id: string;
@@ -53,7 +55,67 @@ export function TextField({ id, label, helper, error, invalid, required, ...rest
   );
 }
 
-type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+/** Eye / EyeOff glyphs (same paths as lucide-react's `Eye` and `EyeOff`, inlined so no dependency is needed). */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {off ? (
+        <>
+          <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+          <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+          <path d="m2 2 20 20" />
+        </>
+      ) : (
+        <>
+          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+type PasswordFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> & {
+  id: string; label: string; helper?: string; error?: string; invalid?: boolean;
+};
+
+/**
+ * Password input with an inline eye button that switches the field between masked and plain text.
+ * The button is a real <button type="button"> (44px target, named "Show password" / "Hide password",
+ * visible focus ring) and sits inside the input's right edge; the input reserves room for it.
+ */
+export function PasswordField({ id, label, helper, error, invalid, required, disabled, ...rest }: PasswordFieldProps) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <FieldShell id={id} label={label} required={required} helper={helper} error={error}>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          required={required}
+          disabled={disabled}
+          aria-invalid={error || invalid ? true : undefined}
+          aria-describedby={error || helper ? `${id}-msg` : undefined}
+          className="ipaas-input !pr-14"
+          {...rest}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible(v => !v)}
+          disabled={disabled}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-controls={id}
+          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-ink-2 hover:bg-lavender hover:text-ink focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <EyeIcon off={visible} />
+        </button>
+      </div>
+    </FieldShell>
+  );
+}
+
+type SelectFieldProps =Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
   id: string; label: string; helper?: string; error?: string;
 };
 

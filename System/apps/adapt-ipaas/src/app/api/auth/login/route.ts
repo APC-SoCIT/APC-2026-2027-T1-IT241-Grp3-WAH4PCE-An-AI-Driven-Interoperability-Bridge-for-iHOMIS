@@ -1,11 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { findOneDoc } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
+import { enforceRateLimit, getClientIp, getJwtSecret, type UserRole } from '@/lib/security';
+import { recordGatewayLog } from '@/lib/batch1';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'super-secret-fallback-key-replace-me-in-production');
+export async function POST(request: NextRequest) {
+  const started = Date.now();
+  const ip = getClientIp(request);
+  const limited = enforceRateLimit(`login:${ip}`, 10, 60_000);
+  if (limited) return limited;
 
-export async function POST(request: Request) {
   try {
     const { email, password } = await request.json();
 
@@ -15,39 +20,45 @@ export async function POST(request: Request) {
 
     const trimmedIdentifier = email.trim();
 
-    // Find the user by email (or username, we can allow both)
-    const user = await findOneDoc<{ id: string; username: string; email: string; name: string; password_hash: string }>(
+    const user = await findOneDoc<{
+      id: string; username: string; email: string; name: string; role?: string; password_hash: string;
+    }>(
       'app_users',
       { $or: [{ email: trimmedIdentifier }, { username: trimmedIdentifier }] }
     );
 
-    if (!user) {
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      await recordGatewayLog({
+        method: 'POST', url: '/api/auth/login', statusCode: 401, durationMs: Date.now() - started,
+        clientIp: ip, requestBody: { identifier: trimmedIdentifier }, responseBody: { error: 'Invalid credentials' },
+      });
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    // Verify password
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-
-    if (!isPasswordValid) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    }
-
-    // Generate JWT
-    const token = await new SignJWT({ id: user.id, username: user.username, email: user.email })
+    const role: UserRole = user.role === 'admin' ? 'admin' : 'viewer';
+    const token = await new SignJWT({ id: user.id, username: user.username, email: user.email, role })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('7d')
-      .sign(JWT_SECRET);
+      .sign(getJwtSecret());
 
-    const response = NextResponse.json({ user: { id: user.id, username: user.username, email: user.email, name: user.name } }, { status: 200 });
-    
+    const response = NextResponse.json(
+      { user: { id: user.id, username: user.username, email: user.email, name: user.name, role } },
+      { status: 200 }
+    );
+
     const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https://');
     response.cookies.set('auth_token', token, {
       httpOnly: true,
       secure: process.env.COOKIE_SECURE === 'true' || isHttps,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    await recordGatewayLog({
+      method: 'POST', url: '/api/auth/login', statusCode: 200, durationMs: Date.now() - started,
+      clientIp: ip, requestBody: { identifier: trimmedIdentifier }, responseBody: { userId: user.id, role },
     });
 
     return response;

@@ -1,28 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findOneDoc, getCollection, insertDoc, isDuplicateKeyError } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
-import { jwtVerify, SignJWT } from 'jose';
-
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'super-secret-fallback-key-replace-me-in-production');
+import { SignJWT } from 'jose';
+import { enforceRateLimit, getClientIp, getJwtSecret, requireAdmin, type UserRole } from '@/lib/security';
+import { recordGatewayLog } from '@/lib/batch1';
 
 export async function POST(request: NextRequest) {
+  const started = Date.now();
+  const ip = getClientIp(request);
+  const limited = enforceRateLimit(`register:${ip}`, 5, 60_000);
+  if (limited) return limited;
+
   try {
-    // Allow registration only if explicitly enabled, bootstrapping an empty DB, or requested by a signed-in admin.
-    if (process.env.ALLOW_SELF_REGISTER !== 'true') {
-      const userCount = await (await getCollection('app_users')).countDocuments({}, { limit: 1 });
-      if (userCount > 0) {
-        const token = request.cookies.get('auth_token')?.value;
-        let authorized = false;
-        if (token) {
-          try { await jwtVerify(token, JWT_SECRET); authorized = true; } catch { authorized = false; }
+    const userCount = await (await getCollection('app_users')).countDocuments({}, { limit: 1 });
+    const isBootstrap = userCount === 0;
+    let adminActor = false;
+
+    if (!isBootstrap) {
+      if (process.env.ALLOW_SELF_REGISTER !== 'true') {
+        const adminCheck = await requireAdmin(request);
+        if (adminCheck.error) {
+          return NextResponse.json(
+            { error: 'Public registration is disabled. Sign in as an admin to add users.' },
+            { status: 403 }
+          );
         }
-        if (!authorized) {
-          return NextResponse.json({ error: 'Public registration is disabled. Sign in as an admin to add users.' }, { status: 403 });
-        }
+        adminActor = true;
       }
     }
 
-    const { username, name, email, password } = await request.json();
+    const body = await request.json();
+    const { username, name, email, password } = body;
 
     if (
       typeof username !== 'string' || typeof name !== 'string' ||
@@ -32,27 +40,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
     }
 
-    // Check if user already exists
-    const existingUser = await findOneDoc('app_users', { $or: [{ email }, { username }] });
+    const cleanUsername = username.trim();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
+    const existingUser = await findOneDoc('app_users', { $or: [{ email: cleanEmail }, { username: cleanUsername }] });
     if (existingUser) {
       return NextResponse.json({ error: 'Username or email already taken' }, { status: 409 });
     }
 
-    // Hash the password
+    const role: UserRole = isBootstrap
+      ? 'admin'
+      : adminActor && body.role === 'admin'
+        ? 'admin'
+        : 'viewer';
+
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
 
-    // Insert the user
-    let newUser: { id: string; username: string; email: string; name: string };
+    let newUser: { id: string; username: string; email: string; name: string; role: UserRole };
     try {
-      const created = await insertDoc<{ id: string; username: string; email: string; name: string }>('app_users', {
-        username,
-        name,
-        email,
+      const created = await insertDoc<{ id: string; username: string; email: string; name: string; role: UserRole }>('app_users', {
+        username: cleanUsername,
+        name: cleanName,
+        email: cleanEmail,
+        role,
         password_hash,
       });
-      newUser = { id: created.id, username: created.username, email: created.email, name: created.name };
+      newUser = { id: created.id, username: created.username, email: created.email, name: created.name, role: created.role };
     } catch (insertError) {
       if (isDuplicateKeyError(insertError)) {
         return NextResponse.json({ error: 'Username or email already taken' }, { status: 409 });
@@ -61,23 +76,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
     }
 
-    // Generate JWT
-    const token = await new SignJWT({ id: newUser.id, username: newUser.username, email: newUser.email })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('7d')
-      .sign(JWT_SECRET);
+    await recordGatewayLog({
+      method: 'POST', url: '/api/auth/register', statusCode: 201, durationMs: Date.now() - started,
+      clientIp: ip, requestBody: { username: cleanUsername, email: cleanEmail, role }, responseBody: { id: newUser.id },
+    });
 
     const response = NextResponse.json({ user: newUser }, { status: 201 });
-    
-    const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https://');
-    response.cookies.set('auth_token', token, {
-      httpOnly: true,
-      secure: process.env.COOKIE_SECURE === 'true' || isHttps,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
+
+    // Only issue a session cookie during initial bootstrap or public self-registration, never overwriting an admin's session.
+    if (!adminActor) {
+      const token = await new SignJWT({ id: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setIssuedAt()
+        .setExpirationTime('7d')
+        .sign(getJwtSecret());
+
+      const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https://');
+      response.cookies.set('auth_token', token, {
+        httpOnly: true,
+        secure: process.env.COOKIE_SECURE === 'true' || isHttps,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
 
     return response;
   } catch (error) {

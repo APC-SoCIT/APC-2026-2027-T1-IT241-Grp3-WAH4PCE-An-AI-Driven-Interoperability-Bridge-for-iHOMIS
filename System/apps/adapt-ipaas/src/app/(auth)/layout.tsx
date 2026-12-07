@@ -3,7 +3,7 @@ import Image from "next/image";
 
 /**
  * Split-screen shell for /login and /register.
- * Desktop: ~40% brand panel (top: brand, middle: hero + copy, bottom: status pill) / ~60% form.
+ * Desktop: ~40% brand panel (top: brand, then hero + copy centred in the remaining height) / ~60% form.
  * Below lg the two panes stack in one column and the large hero mark is hidden.
  */
 export default function AuthLayout({
@@ -14,7 +14,7 @@ export default function AuthLayout({
   return (
     <div className="flex min-h-screen w-full flex-col lg:flex-row">
       {/* Brand panel */}
-      <aside className="flex flex-col justify-between gap-8 bg-cream px-6 py-8 lg:w-[40%] lg:shrink-0 lg:px-12 lg:py-12">
+      <aside className="flex flex-col gap-8 bg-cream px-6 py-8 lg:w-[40%] lg:shrink-0 lg:px-12 lg:py-12">
         {/* Top: brand */}
         <div className="flex items-center gap-3">
           <Image src="/adapt-logo.png" alt="" width={48} height={48} className="h-12 w-12 shrink-0 object-contain" priority />
@@ -23,8 +23,8 @@ export default function AuthLayout({
           </p>
         </div>
 
-        {/* Middle: hero mark + headline + description */}
-        <div className="flex flex-col gap-4">
+        {/* Hero mark + headline + description, centred between the brand row and the panel bottom */}
+        <div className="flex flex-1 flex-col justify-center gap-4">
           <Image
             src="/adapt-logo.png"
             alt=""
@@ -40,11 +40,6 @@ export default function AuthLayout({
             Move patient data safely between iHOMIS and WAH Hospital, with every transfer logged and checked.
           </p>
         </div>
-
-        {/* Bottom: status pill */}
-        <span className="w-fit rounded-full border-[1.5px] border-line-strong bg-lavender px-3 py-1 text-[14px] font-semibold text-ink">
-          Authorized staff only
-        </span>
       </aside>
 
       {/* Form panel */}

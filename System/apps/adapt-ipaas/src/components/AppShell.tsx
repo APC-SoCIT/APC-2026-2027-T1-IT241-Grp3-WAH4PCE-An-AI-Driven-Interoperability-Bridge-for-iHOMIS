@@ -5,9 +5,15 @@ import Sidebar from './Sidebar';
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
+      {/*
+        Skip link (WCAG 2.4.1). It is `position: fixed` and parked off-screen until a keyboard user tabs to it.
+        Do NOT switch it back to `sr-only` (absolute + 1px): after every sign-in redirect or page change Next.js
+        focuses the first element that is not fixed/sticky, which was this link, so it popped up visibly in the
+        top-left corner. Next skips fixed elements, so focus now moves on to the page content instead.
+      */}
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:font-semibold"
+        className="fixed left-3 top-3 z-50 -translate-y-[200%] rounded-lg border border-line-strong bg-white px-4 py-3 font-semibold text-ink focus:translate-y-0"
       >
         Skip to main content
       </a>

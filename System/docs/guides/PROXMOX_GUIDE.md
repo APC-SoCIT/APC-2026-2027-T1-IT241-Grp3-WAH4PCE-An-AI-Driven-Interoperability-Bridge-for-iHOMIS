@@ -20,7 +20,15 @@ Quick reference for navigating `mergeconflict` (`192.168.28.235`, Ubuntu 24.04 L
 
 *(Note: On `iHOMIS` `/incoming-requests` and `WAH` `/requests`, client-side Approve buttons derive `:3000` from the browser hostname, so use the LAN links when testing browser-side Approve clicks; server-side routes like `/wahtermelon`, `/save`, `/records`, `/request`, and all of ADAPT iPaaS work on both LAN and Cloudflare links.)*
 
-### SSH & Local Port Forwarding (Admin / Fallback)
+### SSH From Home (Over Cloudflare, Outside APC Wi-Fi)
+
+```powershell
+ssh proxmox-cf
+```
+
+Configured in `~/.ssh/config` via `cloudflared access ssh` → `useful-cms-energy-lip.trycloudflare.com` (`ssh-tunnel.service` on Proxmox). Works for both `ssh proxmox-cf` and `scp` uploads without APC Wi-Fi.
+
+### SSH on Campus LAN (`192.168.28.235`)
 
 ```powershell
 ssh root@192.168.28.235
@@ -49,7 +57,7 @@ ssh -N -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root
 | **WAH Hospital** | `/opt/wah-hospital` | `3002` | Standalone server at `/opt/wah-hospital/apps/wah-hospital/server.js` |
 | **MongoDB Data** | `/var/lib/mongodb` | `27017` | WiredTiger database files (`bindIp: 127.0.0.1`) |
 | **MongoDB Config** | `/etc/mongod.conf` | — | Configured with `cacheSizeGB: 0.25` (256 MB cap) |
-| **Service Units** | `/etc/systemd/system/` | — | `adapt-ipaas`, `adapt-gomapper`, `ihomis`, `wah-hospital`, `adapt-tunnel`, `ihomis-tunnel`, `wah-tunnel` |
+| **Service Units** | `/etc/systemd/system/` | — | `adapt-ipaas`, `adapt-gomapper`, `ihomis`, `wah-hospital`, `adapt-tunnel`, `ihomis-tunnel`, `wah-tunnel`, `ssh-tunnel` |
 
 Quick command to show the directories to your teacher:
 
@@ -114,10 +122,10 @@ mongosh --quiet --eval "['adapt_ipaas','ihomis','wah_hospital'].forEach(d => { p
 
 ```bash
 # Check status of all core + tunnel services
-systemctl is-active mongod adapt-gomapper adapt-ipaas ihomis wah-hospital adapt-tunnel ihomis-tunnel wah-tunnel
+systemctl is-active mongod adapt-gomapper adapt-ipaas ihomis wah-hospital adapt-tunnel ihomis-tunnel wah-tunnel ssh-tunnel
 
 # Print the current public Cloudflare Tunnel URLs
-for u in adapt-tunnel ihomis-tunnel wah-tunnel; do echo -n "$u="; journalctl -u "$u" -n 120 --no-pager | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1; done
+for u in adapt-tunnel ihomis-tunnel wah-tunnel ssh-tunnel; do echo -n "$u="; journalctl -u "$u" -n 120 --no-pager | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1; done
 
 # Detailed service status
 systemctl status adapt-ipaas ihomis wah-hospital mongod adapt-tunnel --no-pager
@@ -146,5 +154,5 @@ systemctl restart ihomis
 systemctl restart wah-hospital
 systemctl restart adapt-gomapper
 systemctl restart mongod
-systemctl restart adapt-tunnel ihomis-tunnel wah-tunnel
+systemctl restart adapt-tunnel ihomis-tunnel wah-tunnel ssh-tunnel
 ```

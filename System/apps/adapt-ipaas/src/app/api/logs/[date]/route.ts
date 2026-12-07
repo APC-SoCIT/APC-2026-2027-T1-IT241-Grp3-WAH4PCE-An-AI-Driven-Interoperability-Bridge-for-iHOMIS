@@ -1,10 +1,14 @@
 import { NextRequest } from 'next/server';
 import { getCollection } from '@/lib/mongodb';
 import { fail, LOGS_COL, ok, type GatewayLogRecord } from '@/lib/batch1';
+import { requireAdmin } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ date: string }> }) {
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
   try {
     const { date } = await params;
     const sp = new URL(request.url).searchParams;
@@ -17,5 +21,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       col.countDocuments({ date }),
     ]);
     return ok({ logs, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
-  } catch (e) { console.error('[Logs date]', e); return fail('Failed to load logs'); }
+  } catch (e) {
+    console.error('[Logs date]', e);
+    return fail('Failed to load logs');
+  }
 }

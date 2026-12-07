@@ -1,14 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getCollection } from '@/lib/mongodb';
+import { requireAuth } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/metrics
  * Returns aggregated dashboard metrics
- * Updated to support dynamic org names and format tracking
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const { error } = await requireAuth(request);
+  if (error) return error;
+
   try {
     const col = await getCollection('adapt_transaction_logs');
     const [facet] = await col
@@ -49,16 +52,14 @@ export async function GET() {
         quarantined_count: quarantined,
         transforming_count: transforming,
         success_rate: successRate,
-        // Direction stats
         ihomis_to_wah: toWah,
         wah_to_ihomis: fromWah,
-        // Format stats
         hl7v2_count: count('hl7v2'),
         fhir_count: count('fhir'),
       },
     });
-  } catch (error) {
-    console.error('[iPaaS Metrics] Error:', error);
+  } catch (err) {
+    console.error('[iPaaS Metrics] Error:', err);
     return NextResponse.json(
       { success: false, message: 'Failed to fetch metrics' },
       { status: 500 }

@@ -1,19 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCollection, updateById } from '@/lib/mongodb';
 import { API_KEYS_COL, fail, ok, recordGatewayLog, type ApiKeyRecord, type ApiKeyRole } from '@/lib/batch1';
+import { enforceRateLimit, getClientIp, requireAdmin } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
+export async function GET(request: NextRequest, { params }: Ctx) {
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
   try {
     const keyDoc = await (await getCollection<ApiKeyRecord>(API_KEYS_COL)).findOne({ id: (await params).id }, { projection: { _id: 0, keyHash: 0 } });
     return keyDoc ? ok(keyDoc) : fail('API key not found', 404);
-  } catch (e) { console.error('[API Key GET]', e); return fail('Failed to load API key'); }
+  } catch (e) {
+    console.error('[API Key GET]', e);
+    return fail('Failed to load API key');
+  }
 }
 
 export async function PUT(request: NextRequest, { params }: Ctx) {
   const started = Date.now();
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`apikeys-write:${getClientIp(request)}`, 20, 60_000);
+  if (limited) return limited;
+
   try {
     const { id } = await params;
     const body = await request.json();
@@ -54,18 +67,35 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     const { keyHash: _omit, ...safeKey } = updated;
     void _omit;
 
-    await recordGatewayLog({ method: 'PUT', url: `/api/apikeys/${id}`, statusCode: 200, durationMs: Date.now() - started, providerId: updated.providerId, responseBody: { id, updated: true } });
+    await recordGatewayLog({
+      method: 'PUT', url: `/api/apikeys/${id}`, statusCode: 200, durationMs: Date.now() - started,
+      clientIp: getClientIp(request), providerId: updated.providerId, responseBody: { id, updated: true },
+    });
     return ok(safeKey);
-  } catch (e) { console.error('[API Key PUT]', e); return fail('Failed to update API key'); }
+  } catch (e) {
+    console.error('[API Key PUT]', e);
+    return fail('Failed to update API key');
+  }
 }
 
-export async function DELETE(_req: NextRequest, { params }: Ctx) {
+export async function DELETE(request: NextRequest, { params }: Ctx) {
   const started = Date.now();
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`apikeys-write:${getClientIp(request)}`, 20, 60_000);
+  if (limited) return limited;
+
   try {
     const { id } = await params;
     const res = await (await getCollection<ApiKeyRecord>(API_KEYS_COL)).deleteOne({ id });
     if (res.deletedCount === 0) return fail('API key not found', 404);
-    await recordGatewayLog({ method: 'DELETE', url: `/api/apikeys/${id}`, statusCode: 204, durationMs: Date.now() - started });
+    await recordGatewayLog({
+      method: 'DELETE', url: `/api/apikeys/${id}`, statusCode: 204, durationMs: Date.now() - started, clientIp: getClientIp(request),
+    });
     return new NextResponse(null, { status: 204 });
-  } catch (e) { console.error('[API Key DELETE]', e); return fail('Failed to delete API key'); }
+  } catch (e) {
+    console.error('[API Key DELETE]', e);
+    return fail('Failed to delete API key');
+  }
 }

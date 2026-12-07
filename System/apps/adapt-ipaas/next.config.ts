@@ -1,10 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  devIndicators: {
-    buildActivity: false,
-    appIsrStatus: false,
-  },
+  devIndicators: false,
   output: "standalone",
   typescript: { ignoreBuildErrors: true },
   transpilePackages: ["@adapt/shared"],

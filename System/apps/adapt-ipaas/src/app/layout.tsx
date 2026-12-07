@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { getHideBatch1Tabs } from "@/lib/batch1";
+import { Batch1VisibilityProvider } from "@/components/Batch1VisibilityContext";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "ADAPT iPaaS — Healthcare Integration Platform",
@@ -9,11 +13,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialHidden = await getHideBatch1Tabs();
+
   return (
     <html lang="en">
       <head>
@@ -23,9 +29,11 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-canvas text-base text-ink antialiased">
-        <div className="flex min-h-screen flex-col lg:flex-row">
-          {children}
-        </div>
+        <Batch1VisibilityProvider initialHidden={initialHidden}>
+          <div className="flex min-h-screen flex-col lg:flex-row">
+            {children}
+          </div>
+        </Batch1VisibilityProvider>
       </body>
     </html>
   );

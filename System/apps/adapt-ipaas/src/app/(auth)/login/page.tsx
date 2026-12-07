@@ -106,7 +106,6 @@ export default function LoginPage() {
           placeholder="name@facility.ph or staff ID"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          helper="Use the email or ID your facility gave you."
           invalid={hasError}
           required
           disabled={loading || isLocked}
@@ -119,7 +118,6 @@ export default function LoginPage() {
           placeholder="Enter your password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          helper="Passwords are case sensitive."
           invalid={hasError}
           required
           disabled={loading || isLocked}

@@ -36,6 +36,7 @@ export interface WahtermelonOptions {
   barangayCode?: string;
   encounterClass?: string;
   consentFormReference?: string;
+  partnerApiKey?: string;
 }
 
 export interface WahtermelonStepResult {
@@ -110,12 +111,14 @@ function extractId<T extends string | number>(data: Record<string, unknown>, key
 }
 
 /** Check Partner API connectivity (/connection) and API key acceptance (/health). */
-export async function checkWahtermelonStatus() {
-  const { partnerUrl, apiKey } = getWahtermelonConfig();
+export async function checkWahtermelonStatus(overrideKey?: string) {
+  const { partnerUrl, apiKey: envKey } = getWahtermelonConfig();
+  const apiKey = (overrideKey || envKey).trim();
   const configured = apiKey.length > 0;
 
   let connection: Record<string, unknown> = { ok: false };
   let health: Record<string, unknown> = { ok: false };
+  let externalHealthOk = false;
 
   try {
     const conn = await partnerFetch(partnerUrl, '/connection', '', 'GET');
@@ -128,6 +131,15 @@ export async function checkWahtermelonStatus() {
     try {
       const h = await partnerFetch(partnerUrl, '/health', apiKey, 'GET');
       health = { ok: h.ok, status: h.status, ...h.data };
+      if (!h.ok && h.code === 'PARTNER_API_KEY_INVALID') {
+        // Diagnose whether the configured key is actually an /external key instead of /partner.
+        const extBase = partnerUrl.replace(/\/partner$/, '/external');
+        const extRes = await fetch(`${extBase}/health`, {
+          headers: { Accept: 'application/json', 'X-External-Api-Key': apiKey },
+          cache: 'no-store',
+        });
+        externalHealthOk = extRes.ok;
+      }
     } catch (err) {
       health = { ok: false, message: err instanceof Error ? err.message : 'Health check failed' };
     }
@@ -140,7 +152,15 @@ export async function checkWahtermelonStatus() {
     };
   }
 
-  return { partnerUrl, configured, connection, health };
+  return {
+    partnerUrl,
+    configured,
+    envKeyDetected: envKey.length > 0,
+    usingOverride: Boolean(overrideKey && overrideKey.trim()),
+    externalHealthOk,
+    connection,
+    health,
+  };
 }
 
 function asObj(v: unknown): Record<string, unknown> {
@@ -288,7 +308,8 @@ export async function forwardToWahtermelon(
   rawSource?: unknown,
   options?: WahtermelonOptions
 ): Promise<WahtermelonForwardResult> {
-  const { partnerUrl, apiKey } = getWahtermelonConfig();
+  const { partnerUrl, apiKey: envKey } = getWahtermelonConfig();
+  const apiKey = (options?.partnerApiKey || envKey).trim();
   const steps: WahtermelonStepResult[] = [];
   const ids: WahtermelonForwardResult['ids'] = {};
 

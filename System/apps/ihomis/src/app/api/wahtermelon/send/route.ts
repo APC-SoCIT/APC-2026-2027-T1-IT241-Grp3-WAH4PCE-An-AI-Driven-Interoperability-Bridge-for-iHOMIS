@@ -14,10 +14,14 @@ function resolveIpaasUrl(): string {
 }
 
 /** GET /api/wahtermelon/send — Check ADAPT iPaaS + Wahtermelon Partner API readiness. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const ipaasUrl = resolveIpaasUrl();
+  const overrideKey = request.headers.get('x-partner-api-key');
   try {
-    const res = await fetch(`${ipaasUrl}/wahtermelon/status`, { cache: 'no-store' });
+    const res = await fetch(`${ipaasUrl}/wahtermelon/status`, {
+      cache: 'no-store',
+      headers: overrideKey ? { 'X-Partner-Api-Key': overrideKey } : undefined,
+    });
     const data = await res.json();
     return NextResponse.json({ success: true, ipaasConnected: res.ok, ipaasUrl, wahtermelon: data });
   } catch (err) {

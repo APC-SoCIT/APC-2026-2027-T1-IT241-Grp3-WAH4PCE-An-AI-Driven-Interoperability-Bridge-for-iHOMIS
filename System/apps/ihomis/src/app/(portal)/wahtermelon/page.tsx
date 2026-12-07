@@ -24,6 +24,9 @@ interface PipelineStatus {
   wahtermelon?: {
     partnerUrl?: string;
     configured?: boolean;
+    envKeyDetected?: boolean;
+    usingOverride?: boolean;
+    externalHealthOk?: boolean;
     connection?: { ok?: boolean; message?: string };
     health?: { ok?: boolean; status?: number; code?: string; message?: string };
   };
@@ -74,21 +77,18 @@ function WahtermelonWorkspace() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<DispatchResult | null>(null);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [inlineMsg, setInlineMsg] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const [facilityCode, setFacilityCode] = useState('DOH000000000004484');
   const [barangayCode, setBarangayCode] = useState('1339010010');
   const [encounterClass, setEncounterClass] = useState('cn');
+  const [partnerKeyOverride, setPartnerKeyOverride] = useState('');
 
-  const showToast = (type: 'success' | 'error', msg: string) => {
-    setToast({ type, msg });
-    setTimeout(() => setToast(null), 4500);
-  };
-
-  const fetchAll = async () => {
+  const fetchAll = async (overrideKey?: string) => {
+    const key = (overrideKey ?? partnerKeyOverride).trim();
     const [patRes, statusRes] = await Promise.all([
       safeJson<{ success: boolean; data?: PatientRecord[] }>('/api/patients'),
-      safeJson<PipelineStatus>('/api/wahtermelon/send'),
+      safeJson<PipelineStatus>('/api/wahtermelon/send', key ? { headers: { 'x-partner-api-key': key } } : undefined),
     ]);
     const list = (patRes.data || []).filter((r) => r.source !== 'RECEIVED');
     return { list, statusRes };
@@ -112,27 +112,41 @@ function WahtermelonWorkspace() {
 
   useEffect(() => {
     let active = true;
-    fetchAll().then(({ list, statusRes }) => {
+    fetchAll('').then(({ list, statusRes }) => {
       if (active) applyData(list, statusRes);
     });
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selected = records.find((r) => r.id === selectedId) || null;
-  const connOk = Boolean(pipeline?.wahtermelon?.connection?.ok);
-  const healthOk = Boolean(pipeline?.wahtermelon?.health?.ok);
-  const healthMsg = pipeline?.wahtermelon?.health?.message;
-  const healthCode = pipeline?.wahtermelon?.health?.code;
+  const wah = pipeline?.wahtermelon;
+  const connOk = Boolean(wah?.connection?.ok);
+  const healthOk = Boolean(wah?.health?.ok);
+  const envDetected = Boolean(wah?.envKeyDetected);
+  const healthMsg = wah?.health?.message;
+  const healthCode = wah?.health?.code;
+
+  const badgeLabel = healthOk
+    ? 'Key Accepted'
+    : !wah?.configured
+      ? 'No API Key'
+      : wah?.externalHealthOk
+        ? 'Env Key Loaded (Wrong Scope)'
+        : connOk
+          ? 'Env Key Loaded (Rejected)'
+          : 'Offline';
 
   const handleSend = async () => {
     if (!selected) return;
     if (!selected.consent_signed) {
-      showToast('error', 'Patient privacy consent must be signed before sending.');
+      setInlineMsg({ type: 'error', msg: 'Patient privacy consent must be signed before sending.' });
       return;
     }
 
     setSending(true);
     setResult(null);
+    setInlineMsg(null);
     const res = await safeJson<DispatchResult>('/api/wahtermelon/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -142,16 +156,17 @@ function WahtermelonWorkspace() {
           facilityCode: facilityCode.trim() || undefined,
           barangayCode: barangayCode.trim() || undefined,
           encounterClass: encounterClass.trim() || 'cn',
+          ...(partnerKeyOverride.trim() ? { partnerApiKey: partnerKeyOverride.trim() } : {}),
         },
       }),
     });
 
     setResult(res);
     if (res.success) {
-      showToast('success', 'Sent via ADAPT iPaaS to Wahtermelon.');
+      setInlineMsg({ type: 'success', msg: 'Sent via ADAPT iPaaS to Wahtermelon.' });
       loadData();
     } else {
-      showToast('error', res.message || 'Delivery to Wahtermelon failed.');
+      setInlineMsg({ type: 'error', msg: res.message || 'Delivery to Wahtermelon failed.' });
     }
     setSending(false);
   };
@@ -171,7 +186,7 @@ function WahtermelonWorkspace() {
         </button>
       </div>
 
-      {/* Live 3-hop route strip */}
+      {/* Static 3-hop route strip */}
       <div className="portal-card p-4 mb-5">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center text-xs">
           <div className="p-3 rounded-lg border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-primary)' }}>
@@ -201,17 +216,22 @@ function WahtermelonWorkspace() {
                 background: healthOk ? 'rgba(5,150,105,0.12)' : connOk ? 'rgba(217,119,6,0.14)' : 'rgba(220,38,38,0.12)',
                 color: healthOk ? 'var(--color-success)' : connOk ? 'var(--color-warning)' : 'var(--color-error)',
               }}>
-                {healthOk ? 'Key Accepted' : connOk ? 'Key Rejected' : 'Offline'}
+                {badgeLabel}
               </span>
             </div>
             <div className="mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>
-              {pipeline?.wahtermelon?.partnerUrl || 'https://edu-api.wah.ph/api/v1/partner'}
+              {wah?.partnerUrl || 'https://edu-api.wah.ph/api/v1/partner'}
             </div>
           </div>
         </div>
         {pipeline?.ipaasConnected && !healthOk && (
           <div className="mt-3 px-3 py-2 rounded-lg text-xs border" style={{ borderColor: 'rgba(217,119,6,0.35)', background: 'rgba(217,119,6,0.08)', color: '#92400e' }}>
-            <strong>Auth notice:</strong> Partner API responded {healthCode ? `(${healthCode})` : ''}: {healthMsg || 'API key not accepted yet.'} Sending will still run through ADAPT iPaaS transformation and show the live Partner API response.
+            <strong>Env Key Status:</strong>{' '}
+            {envDetected
+              ? wah?.externalHealthOk
+                ? `Proxmox server .env key IS detected and returns HTTP 200 on /external/health, but edu-api.wah.ph returned ${healthCode || '401'} on /partner/health (wrong key scope — needs EXTERNAL_PARTNER_API_KEYS).`
+                : `Proxmox server .env key IS detected, but Partner API returned ${healthCode ? `(${healthCode})` : ''}: ${healthMsg || 'Invalid partner API key.'}`
+              : healthMsg || 'WAHTERMELON_PARTNER_API_KEY is missing in ADAPT iPaaS .env.'}
           </div>
         )}
       </div>
@@ -240,8 +260,8 @@ function WahtermelonWorkspace() {
                     <button
                       type="button"
                       key={rec.id}
-                      onClick={() => { setSelectedId(rec.id); setResult(null); }}
-                      className="w-full text-left p-3 rounded-lg border transition-colors"
+                      onClick={() => { setSelectedId(rec.id); setResult(null); setInlineMsg(null); }}
+                      className="w-full text-left p-3 rounded-lg border"
                       style={{
                         borderColor: active ? 'var(--color-teal)' : 'var(--color-border)',
                         background: active ? 'var(--color-teal-glow)' : 'var(--color-bg-secondary)',
@@ -279,7 +299,7 @@ function WahtermelonWorkspace() {
                     <div><span style={{ color: 'var(--color-text-muted)' }}>ICD-10:</span> <strong>{selected.diagnosis_code || 'N/A'}</strong></div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                     <div>
                       <label className="portal-label">Facility Code</label>
                       <input className="portal-input" value={facilityCode} onChange={(e) => setFacilityCode(e.target.value)} />
@@ -297,6 +317,27 @@ function WahtermelonWorkspace() {
                       </select>
                     </div>
                   </div>
+
+                  <div className="mb-4">
+                    <label className="portal-label">Partner API Key Override (optional — defaults to server .env)</label>
+                    <input
+                      type="password"
+                      className="portal-input"
+                      value={partnerKeyOverride}
+                      onChange={(e) => setPartnerKeyOverride(e.target.value)}
+                      placeholder="Leave blank to use WAHTERMELON_PARTNER_API_KEY from server .env"
+                    />
+                  </div>
+
+                  {inlineMsg && (
+                    <div className="mb-3 px-3 py-2 rounded-lg text-xs border" style={{
+                      borderColor: inlineMsg.type === 'success' ? 'rgba(5,150,105,0.35)' : 'rgba(220,38,38,0.35)',
+                      background: inlineMsg.type === 'success' ? 'rgba(5,150,105,0.08)' : 'rgba(220,38,38,0.08)',
+                      color: inlineMsg.type === 'success' ? 'var(--color-success)' : 'var(--color-error)',
+                    }}>
+                      {inlineMsg.msg}
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
                     <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -360,8 +401,6 @@ function WahtermelonWorkspace() {
           </div>
         </div>
       )}
-
-      {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
     </>
   );
 }

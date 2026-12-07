@@ -48,12 +48,7 @@
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  transition: all 0.2s ease;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-}
-.portal-card:hover {
-  border-color: rgba(37, 99, 235, 0.3);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
 }
 
 /* ========================================
@@ -230,7 +225,6 @@
   font-size: 13px;
   font-weight: 500;
   z-index: 9999;
-  animation: toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
@@ -384,12 +378,8 @@
 /* ========================================
    Animations
    ======================================== */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 .animate-fade-in {
-  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 1;
 }
 
 /* ========================================

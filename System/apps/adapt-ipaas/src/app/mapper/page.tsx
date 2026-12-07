@@ -630,14 +630,9 @@ function HashablePayload({ label, payload }: { label: string; payload: Record<st
           {jsonStr}
         </pre>
       ) : (
-        <div className="flex flex-col gap-3">
-          <div className="rounded-lg bg-lavender p-3">
-            <p className="text-[14px] font-semibold text-ink-2">SHA-256</p>
-            <p className="font-mono text-[14px] text-ink break-all">{hash}</p>
-          </div>
-          <Alert tone="info" title="Payloads are encrypted by default">
-            They show as a hash until you choose Decrypt.
-          </Alert>
+        <div className="rounded-lg bg-lavender p-3">
+          <p className="text-[14px] font-semibold text-ink-2">SHA-256</p>
+          <p className="font-mono text-[14px] text-ink break-all">{hash}</p>
         </div>
       )}
     </SectionCard>

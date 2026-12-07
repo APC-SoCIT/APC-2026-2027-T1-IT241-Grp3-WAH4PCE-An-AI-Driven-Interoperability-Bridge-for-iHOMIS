@@ -26,8 +26,9 @@ export default function ApiKeysPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'REVOKED'>('ALL');
   const [roleFilter, setRoleFilter] = useState<'ALL' | ApiKeyRole>('ALL');
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState({ owner: '', role: 'user' as ApiKeyRole, providerId: '', rateLimit: 100 });
-  const [creating, setCreating] = useState(false);
+  const [editingKey, setEditingKey] = useState<ApiKey | null>(null);
+  const [form, setForm] = useState({ owner: '', role: 'user' as ApiKeyRole, providerId: '', rateLimit: 100, isActive: true });
+  const [saving, setSaving] = useState(false);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -51,23 +52,30 @@ export default function ApiKeysPage() {
     [providers]
   );
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setCreating(true);
+    setSaving(true);
     try {
-      const created = await apiJson<{ key: string }>('/api/apikeys', {
-        method: 'POST',
-        body: JSON.stringify({
-          owner: form.owner.trim(), role: form.role,
-          providerId: form.providerId || undefined, rateLimit: Number(form.rateLimit) || 100,
-        }),
-      });
-      setCreatedSecret(created.key);
+      const payload = {
+        owner: form.owner.trim(),
+        role: form.role,
+        providerId: form.providerId || undefined,
+        rateLimit: Number(form.rateLimit) || 100,
+        isActive: form.isActive,
+      };
+      if (editingKey) {
+        await apiJson(`/api/apikeys/${editingKey.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        setNotice(`Updated API key "${payload.owner}".`);
+        setDialogOpen(false);
+      } else {
+        const created = await apiJson<{ key: string }>('/api/apikeys', { method: 'POST', body: JSON.stringify(payload) });
+        setCreatedSecret(created.key);
+      }
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate key');
-    } finally { setCreating(false); }
+      setError(err instanceof Error ? err.message : 'Failed to save API key');
+    } finally { setSaving(false); }
   };
 
   const runAction = async (fn: () => Promise<unknown>, msg: string) => {
@@ -75,8 +83,13 @@ export default function ApiKeysPage() {
     catch (err) { setError(err instanceof Error ? err.message : 'Action failed'); }
   };
 
-  const openModal = () => {
-    setForm({ owner: '', role: 'user', providerId: providers[0]?.id || '', rateLimit: 100 });
+  const openModal = (k: ApiKey | null = null) => {
+    setEditingKey(k);
+    setForm(k ? {
+      owner: k.owner, role: k.role, providerId: k.providerId || '', rateLimit: k.rateLimit, isActive: k.isActive,
+    } : {
+      owner: '', role: 'user', providerId: providers[0]?.id || '', rateLimit: 100, isActive: true,
+    });
     setCreatedSecret(null);
     setDialogOpen(true);
   };
@@ -95,7 +108,7 @@ export default function ApiKeysPage() {
       <PageHeader
         eyebrow="Gateway Security" title="API Keys"
         subtitle="Issue, rotate, and revoke X-API-Key credentials for connected healthcare providers."
-        actions={<button type="button" onClick={openModal} className="ipaas-btn ipaas-btn-primary">+ Generate Key</button>}
+        actions={<button type="button" onClick={() => openModal(null)} className="ipaas-btn ipaas-btn-primary">+ Generate Key</button>}
       />
       {error && <Alert tone="error" title="Error" className="mb-4">{error}</Alert>}
       {notice && <Alert tone="success" title="Updated" className="mb-4">{notice}</Alert>}
@@ -120,7 +133,7 @@ export default function ApiKeysPage() {
           <EmptyState
             title="No API keys yet"
             description="Generate an API key so external clinics and hospital gateways can authenticate."
-            action={<button type="button" onClick={openModal} className="ipaas-btn ipaas-btn-primary">Generate Key</button>}
+            action={<button type="button" onClick={() => openModal(null)} className="ipaas-btn ipaas-btn-primary">Generate Key</button>}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -139,7 +152,12 @@ export default function ApiKeysPage() {
                     <td className="px-4 py-3"><span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-semibold ${k.isActive ? 'bg-success-bg text-success-fg' : 'bg-danger-bg text-danger-fg'}`}>{k.isActive ? 'Active' : 'Revoked'}</span></td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
-                        {k.isActive && <button type="button" onClick={() => window.confirm(`Revoke key ${k.prefix}...?`) && runAction(() => apiJson(`/api/apikeys/${k.id}/revoke`, { method: 'POST' }), `Revoked ${k.prefix}...`)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Revoke</button>}
+                        <button type="button" onClick={() => openModal(k)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Edit</button>
+                        {k.isActive ? (
+                          <button type="button" onClick={() => window.confirm(`Revoke key ${k.prefix}...?`) && runAction(() => apiJson(`/api/apikeys/${k.id}/revoke`, { method: 'POST' }), `Revoked ${k.prefix}...`)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Revoke</button>
+                        ) : (
+                          <button type="button" onClick={() => runAction(() => apiJson(`/api/apikeys/${k.id}`, { method: 'PUT', body: JSON.stringify({ isActive: true }) }), `Re-enabled ${k.prefix}...`)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Enable</button>
+                        )}
                         <button type="button" onClick={() => window.confirm(`Delete key ${k.prefix}...?`) && runAction(() => apiJson(`/api/apikeys/${k.id}`, { method: 'DELETE' }), `Deleted ${k.prefix}...`)} className="ipaas-btn ipaas-btn-danger-quiet text-[14px]">Delete</button>
                       </div>
                     </td>
@@ -154,7 +172,7 @@ export default function ApiKeysPage() {
       {dialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="ipaas-card w-full max-w-lg p-6">
-            <h2 className="text-xl font-bold text-ink">Generate API Key</h2>
+            <h2 className="text-xl font-bold text-ink">{editingKey ? 'Edit API Key' : 'Generate API Key'}</h2>
             {createdSecret ? (
               <div className="mt-4 space-y-4">
                 <Alert tone="warning" title="Copy your secret key now">This full API key is only shown once. Store it securely.</Alert>
@@ -165,7 +183,7 @@ export default function ApiKeysPage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleCreate} className="mt-4 space-y-4">
+              <form onSubmit={handleSave} className="mt-4 space-y-4">
                 <TextField id="k-owner" label="Owner Name" required value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} placeholder="WAH Tarlac Gateway" />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <SelectField id="k-role" label="Role" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as ApiKeyRole })}>
@@ -177,9 +195,14 @@ export default function ApiKeysPage() {
                   <option value="">Select provider...</option>
                   {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </SelectField>
+                {editingKey && (
+                  <SelectField id="k-status" label="Status" value={form.isActive ? 'active' : 'revoked'} onChange={e => setForm({ ...form, isActive: e.target.value === 'active' })}>
+                    <option value="active">Active</option><option value="revoked">Revoked</option>
+                  </SelectField>
+                )}
                 <div className="flex justify-end gap-3 border-t border-line-soft pt-4">
                   <button type="button" onClick={() => setDialogOpen(false)} className="ipaas-btn ipaas-btn-secondary">Cancel</button>
-                  <button type="submit" disabled={creating} className="ipaas-btn ipaas-btn-primary">{creating ? 'Generating...' : 'Generate Key'}</button>
+                  <button type="submit" disabled={saving} className="ipaas-btn ipaas-btn-primary">{saving ? 'Saving...' : editingKey ? 'Save Changes' : 'Generate Key'}</button>
                 </div>
               </form>
             )}

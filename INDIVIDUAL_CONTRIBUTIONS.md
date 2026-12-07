@@ -32,13 +32,47 @@
 
 ### 2. Vince Nelmar P. Alobin (GitHub: [Vince0028](https://github.com/Vince0028))
 * **Core Role:** Co-leader, Prototype Developer & Systems Architect
-* **Summary:** Drives the technical execution by developing the system prototype and mapping out the core database and system architecture.
+* **Summary:** Drives the technical execution by developing and deploying the working prototype, leading the database migration and gateway features, and wiring end-to-end hospital interoperability.
 * **Key Responsibilities:**
-  * **Prototype Development:** Builds and refines the working prototype of the system to demonstrate core features.
-  * **Architectural Mapping:** Creates foundational technical diagrams, including the Context Diagram, Container Diagram, and Entity Relationship Diagram (ERD).
+  * **Prototype Development:** Builds and refines the working prototype of `adapt-ipaas`, `ihomis`, `wah-hospital`, and the Go deterministic mapper.
+  * **Architectural Mapping:** Creates foundational technical diagrams, including the Context Diagram, Container Diagram, C4 Level 4 Code Diagrams, and Entity Relationship Diagram (ERD).
+  * **Database & Gateway Engineering:** Designed the shared MongoDB `$jsonSchema` definitions/migration scripts, merged and refactored Batch 1 Gateway modules (Providers, Practitioners, API Keys, System Logs, Settings) with full CRUD, and added the Wahtermelon Partner API AI/fallback transformation pipeline.
+  * **Deployment & Infrastructure:** Configured Proxmox standalone deployments (`systemd`, MongoDB, Go mapper), Docker setups, and public/SSH Cloudflare Tunnels for remote team access.
   * **System Analysis:** Collaborates on the Use Case Diagram (UCD) to define how users interact with the system architecture.
 
 #### GitHub Commits
+* `docs: add Proxmox server navigation and defense cheat sheet` (2026-12-07)
+* `feat: add interactive mapping comparison view page` (2026-12-07)
+* `docs: add Proxmox server navigation guide and partner API documentation` (2026-12-07)
+* `feat: add transactions api route, dashboard, and transactions pages` (2026-12-07)
+* `feat: add API endpoints and management pages for API keys and practitioners` (2026-12-07)
+* `docs: add partner setup guide document` (2026-12-07)
+* `feat: add shared MongoDB schema definition and validation helpers` (2026-12-07)
+* `refactor: add Wahtermelon partner API integration and portal pages for iHOMIS interoperability` (2026-12-07)
+* `feat: add adapt-ipaas ingestion API and iHOMIS wahtermelon portal integration` (2026-12-07)
+* `feat: add core ingestion pipeline, AI mapping, and partner API integration to adapt-ipaas and ihomis` (2026-12-07)
+* `refactor(batch1): simplify System Logs and Settings pages with apiJson` (2026-12-07)
+* `refactor(batch1): simplify API Keys page with FormControls and apiJson` (2026-12-07)
+* `refactor(batch1): simplify Practitioners page with apiJson` (2026-12-07)
+* `refactor(batch1): simplify Providers page with FormControls and apiJson` (2026-12-07)
+* `refactor(batch1): simplify gateway API routes with shared response helpers` (2026-12-07)
+* `refactor(batch1): slim shared backend helpers and add apiJson client helper` (2026-12-07)
+* `feat: add frontend pages and mongodb schema for adapt-ipaas system` (2026-12-07)
+* `feat: add Docker configuration and comprehensive project documentation in README` (2026-12-07)
+* `docs: add dockerignore and system documentation readme` (2026-12-07)
+* `docs: add Proxmox server navigation and defense guide` (2026-12-07)
+* `feat: add incoming requests pages and Supabase-to-MongoDB sync script` (2026-12-07)
+* `feat: add script to sync ADAPT data from Supabase to MongoDB` (2026-12-07)
+* `feat: add ingest API route and practitioners page for iHOMIS integration` (2026-12-07)
+* `feat: add frontend pages for API keys, logs, practitioners, providers, and settings` (2026-12-07)
+* `feat: add ingest API route and core app components for adapt-ipaas` (2026-12-07)
+* `Merge branch 'main' of https://github.com/APC-SoCIT/APC-2026-2027-T1-IT241-Grp3-WAH4PCE-An-AI-Driven-Interoperability-Bridge-for-iHOMIS` (2026-12-07)
+* `feat: add backend API routes and configuration for adapt-ipaas platform` (2026-12-07)
+* `feat: add Proxmox and Docker deployment configuration with authentication API routes` (2026-12-05)
+* `feat: initialize system architecture with adapt-ipaas core components and documentation` (2026-12-05)
+* `Merge branch 'main' of https://github.com/APC-SoCIT/APC-2026-2027-T1-IT241-Grp3-WAH4PCE-An-AI-Driven-Interoperability-Bridge-for-iHOMIS` (2026-10-14)
+* `Remove outdated code diagrams and add new granular code diagrams for system administration, clinical data exchange, and data translation processes.` (2026-10-14)
+* `docs: update title in UC1 Request Health Data diagram to include example reference` (2026-10-12)
 * `docs: update references to Local LLM Engine to Local Gemma 4 LLM Engine across diagrams and documentation` (2026-10-09)
 * `Add C4 Level 4 Code Diagrams for various components and use cases` (2026-10-09)
 * `docs: update C4 level 4 code diagrams for health data requests, processing workflows, and privacy consent validation` (2026-10-09)

@@ -4,19 +4,35 @@ Quick reference for navigating `mergeconflict` (`192.168.28.235`, Ubuntu 24.04 L
 
 ---
 
-## 1. Connect via SSH
+## 1. Team Access URLs (No SSH Needed)
+
+### Outside APC Network (Cloudflare Tunnel HTTPS — Anywhere)
+> Quick-tunnel URLs regenerate if a tunnel service or LXC container restarts (run the helper in Section 4 to print the latest links).
+
+- **ADAPT iPaaS:** https://title-featuring-became-hits.trycloudflare.com *(hidden Batch 1 toggle: `/prank`)*
+- **iHOMIS:** https://fresh-passengers-published-slight.trycloudflare.com *(Wahtermelon bridge: `/wahtermelon`)*
+- **WAH Hospital:** https://winners-recovery-virginia-realtors.trycloudflare.com
+
+### Inside APC Campus / Library Wi-Fi (Direct LAN)
+- **ADAPT iPaaS:** `http://192.168.28.235:3000`
+- **iHOMIS:** `http://192.168.28.235:3001`
+- **WAH Hospital:** `http://192.168.28.235:3002`
+
+*(Note: On `iHOMIS` `/incoming-requests` and `WAH` `/requests`, client-side Approve buttons derive `:3000` from the browser hostname, so use the LAN links when testing browser-side Approve clicks; server-side routes like `/wahtermelon`, `/save`, `/records`, `/request`, and all of ADAPT iPaaS work on both LAN and Cloudflare links.)*
+
+### SSH & Local Port Forwarding (Admin / Fallback)
 
 ```powershell
 ssh root@192.168.28.235
 ```
 
-Open all 3 web apps in your browser from your laptop (forwards ports `3000`, `3001`, `3002`):
+Forward ports `3000`, `3001`, `3002` to `localhost`:
 
 ```powershell
 ssh -N -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root@192.168.28.235
 ```
 
-- **ADAPT iPaaS:** `http://localhost:3000` *(hidden Batch 1 toggle: `http://localhost:3000/prank`)*
+- **ADAPT iPaaS:** `http://localhost:3000`
 - **iHOMIS:** `http://localhost:3001`
 - **WAH Hospital:** `http://localhost:3002`
 
@@ -27,13 +43,13 @@ ssh -N -L 3000:127.0.0.1:3000 -L 3001:127.0.0.1:3001 -L 3002:127.0.0.1:3002 root
 | Component | Directory / Path | Port | Notes |
 | :--- | :--- | :--- | :--- |
 | **ADAPT iPaaS** | `/opt/adapt-ipaas` | `3000` | Standalone server at `/opt/adapt-ipaas/apps/adapt-ipaas/server.js` |
-| **ADAPT iPaaS Env** | `/opt/adapt-ipaas/.env.production` | — | Holds `MONGODB_URI`, Gemini/Groq keys, webhook URLs |
+| **ADAPT iPaaS Env** | `/opt/adapt-ipaas/.env.production` | — | Holds `MONGODB_URI`, Gemini/Groq keys, webhook & `WAHTERMELON_*` URLs |
 | **Go Mapper** | `/opt/adapt-ipaas/go-mapper` | `4000` | Compiled Go binary (`http://127.0.0.1:4000/health`) |
 | **iHOMIS** | `/opt/ihomis` | `3001` | Standalone server at `/opt/ihomis/apps/ihomis/server.js` |
 | **WAH Hospital** | `/opt/wah-hospital` | `3002` | Standalone server at `/opt/wah-hospital/apps/wah-hospital/server.js` |
 | **MongoDB Data** | `/var/lib/mongodb` | `27017` | WiredTiger database files (`bindIp: 127.0.0.1`) |
 | **MongoDB Config** | `/etc/mongod.conf` | — | Configured with `cacheSizeGB: 0.25` (256 MB cap) |
-| **Service Units** | `/etc/systemd/system/` | — | `adapt-ipaas`, `adapt-gomapper`, `ihomis`, `wah-hospital`, `adapt-tunnel` |
+| **Service Units** | `/etc/systemd/system/` | — | `adapt-ipaas`, `adapt-gomapper`, `ihomis`, `wah-hospital`, `adapt-tunnel`, `ihomis-tunnel`, `wah-tunnel` |
 
 Quick command to show the directories to your teacher:
 
@@ -97,11 +113,14 @@ mongosh --quiet --eval "['adapt_ipaas','ihomis','wah_hospital'].forEach(d => { p
 ## 4. Checking Services, Ports, Memory & Live Logs
 
 ```bash
-# Check status of all 5 services
-systemctl is-active mongod adapt-gomapper adapt-ipaas ihomis wah-hospital
+# Check status of all core + tunnel services
+systemctl is-active mongod adapt-gomapper adapt-ipaas ihomis wah-hospital adapt-tunnel ihomis-tunnel wah-tunnel
+
+# Print the current public Cloudflare Tunnel URLs
+for u in adapt-tunnel ihomis-tunnel wah-tunnel; do echo -n "$u="; journalctl -u "$u" -n 120 --no-pager | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1; done
 
 # Detailed service status
-systemctl status adapt-ipaas ihomis wah-hospital mongod --no-pager
+systemctl status adapt-ipaas ihomis wah-hospital mongod adapt-tunnel --no-pager
 
 # View listening ports (3000, 3001, 3002, 4000, 27017)
 ss -tulpn | grep -E ':(3000|3001|3002|4000|27017)\b'
@@ -127,4 +146,5 @@ systemctl restart ihomis
 systemctl restart wah-hospital
 systemctl restart adapt-gomapper
 systemctl restart mongod
+systemctl restart adapt-tunnel ihomis-tunnel wah-tunnel
 ```

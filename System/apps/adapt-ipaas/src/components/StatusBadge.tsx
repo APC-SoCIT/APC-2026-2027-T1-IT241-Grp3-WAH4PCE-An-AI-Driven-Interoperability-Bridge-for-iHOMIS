@@ -53,7 +53,11 @@ export function StateBadge({ state }: { state: keyof typeof stateConfig }) {
   );
 }
 
-const formatLabels: Record<string, string> = { HL7V2: 'HL7v2', FHIR_R4: 'FHIR R4' };
+const formatLabels: Record<string, string> = {
+  HL7V2: 'HL7v2',
+  FHIR_R4: 'FHIR R4',
+  WAHTERMELON_PARTNER: 'Wahtermelon API',
+};
 
 export function formatLabel(fmt: string): string {
   return formatLabels[fmt] ?? fmt;

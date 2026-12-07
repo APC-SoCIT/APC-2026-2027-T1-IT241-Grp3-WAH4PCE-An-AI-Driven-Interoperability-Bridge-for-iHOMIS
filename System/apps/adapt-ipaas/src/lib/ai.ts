@@ -100,14 +100,73 @@ Extract data from the FHIR Bundle resources (Patient, Encounter, Observation, Co
 All numeric vitals must be numbers, not strings. Missing fields should use empty string or 0.
 Output ONLY valid JSON. No markdown, no code fences, no explanation.`;
 
+const HL7V2_TO_WAHTERMELON_PROMPT = `You are a healthcare data transformation engine for the Philippine Local Health Information Exchange (LHIE).
+
+Your task: Convert the input flat JSON patient record (iHOMIS HL7 v2 payload) into the exact 5-object Wahtermelon Partner API (/api/v1/partner) dictionary payload:
+
+{
+  "patient": {
+    "givenName": "patient_fname",
+    "middleName": "patient_mname or null",
+    "familyName": "patient_lname",
+    "suffix": "patient_suffix or NA",
+    "birthDate": "dob in YYYY-MM-DD",
+    "gender": "M or F",
+    "philHealthId": "philhealth_no",
+    "phoneNumber": "contact_no",
+    "civilStatus": "library code: S->SNGL, M->MARD, W->WDOW, default SNGL",
+    "address": {
+      "street": "address_street (plus city/province context if present)",
+      "barangayCode": "10-digit barangay code from barangay_code or default 1339010010"
+    },
+    "facilityCode": "DOH facility code e.g. DOH000000000004484 if referring_facility_code is not DOH-formatted"
+  },
+  "consent": {
+    "consentSigned": true,
+    "consentFormReference": "https://adapt-ipaas.local/consent/ra10173"
+  },
+  "encounter": {
+    "class": "pt_group code: cn, mc, or ncd (default cn)",
+    "priority": "ROUTINE | URGENT | EMERGENCY",
+    "facilityCode": "same facilityCode as patient",
+    "reason": "referral_reason or chief_complaint",
+    "consultDate": "YYYY-MM-DD (today if missing)"
+  },
+  "observations": {
+    "date": "YYYY-MM-DD (today if missing)",
+    "bpSystolic": "number or omit",
+    "bpDiastolic": "number or omit",
+    "heartRate": "number or omit",
+    "temperature": "number or omit",
+    "respiratoryRate": "number or omit",
+    "spo2": "number or omit",
+    "weight": "number or omit",
+    "height": "number or omit"
+  },
+  "condition": {
+    "icd10Code": "diagnosis_code (e.g. J18.9)",
+    "display": "diagnosis_desc",
+    "chiefComplaint": "chief_complaint",
+    "clinicalStatus": "active"
+  }
+}
+
+Rules:
+- gender MUST strictly be "M" or "F".
+- suffix MUST be "NA" when missing or blank.
+- civilStatus MUST be a Wahtermelon library code ("SNGL", "MARD", "WDOW").
+- Numeric vitals must be numbers; omit vitals whose source value is 0, empty, or null.
+Output ONLY valid JSON. No markdown, no code fences, no explanation.`;
+
 
 // ============================================
 // Format type definitions
 // ============================================
-export type DataFormat = 'HL7V2' | 'FHIR_R4';
+export type DataFormat = 'HL7V2' | 'FHIR_R4' | 'WAHTERMELON_PARTNER';
 export type TransformDirection =
   | 'HL7V2_TO_FHIR_R4'
   | 'FHIR_R4_TO_HL7V2'
+  | 'HL7V2_TO_WAHTERMELON'
   // Legacy aliases
   | 'IHOMIS_TO_FHIR'
   | 'FHIR_TO_IHOMIS';
@@ -117,6 +176,8 @@ function getPromptForDirection(direction: TransformDirection): string {
     case 'HL7V2_TO_FHIR_R4':
     case 'IHOMIS_TO_FHIR':
       return HL7V2_TO_FHIR_PROMPT;
+    case 'HL7V2_TO_WAHTERMELON':
+      return HL7V2_TO_WAHTERMELON_PROMPT;
     case 'FHIR_R4_TO_HL7V2':
     case 'FHIR_TO_IHOMIS':
       return FHIR_TO_HL7V2_PROMPT;
@@ -133,6 +194,7 @@ export function getTransformDirection(sourceFormat: DataFormat, destFormat: Data
   const validDirections: Record<string, TransformDirection> = {
     'HL7V2_TO_FHIR_R4': 'HL7V2_TO_FHIR_R4',
     'FHIR_R4_TO_HL7V2': 'FHIR_R4_TO_HL7V2',
+    'HL7V2_TO_WAHTERMELON_PARTNER': 'HL7V2_TO_WAHTERMELON',
   };
   return validDirections[key] || 'HL7V2_TO_FHIR_R4';
 }

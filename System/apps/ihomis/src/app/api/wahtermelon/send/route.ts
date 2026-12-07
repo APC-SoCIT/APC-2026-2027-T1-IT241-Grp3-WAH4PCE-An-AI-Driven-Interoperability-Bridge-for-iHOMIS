@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
         source_system: 'iHOMIS',
         destination_system: 'WAHTERMELON',
         source_format: 'HL7V2',
-        destination_format: 'FHIR_R4',
+        destination_format: 'WAHTERMELON_PARTNER',
         payload: sourcePayload,
         original_json: sourcePayload,
         consent_signed: true,

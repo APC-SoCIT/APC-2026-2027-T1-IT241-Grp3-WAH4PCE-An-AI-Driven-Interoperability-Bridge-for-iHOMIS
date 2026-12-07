@@ -1,6 +1,7 @@
 /**
  * Wahtermelon Partner API (/api/v1/partner) adapter for ADAPT iPaaS.
- * Translates a validated PH Core FHIR R4 Bundle into sequential Partner API REST calls.
+ * Supports direct AI-generated Partner Dictionary payloads ({ patient, consent, encounter, observations, condition }),
+ * deterministic fallback generation from iHOMIS HL7 v2 payloads, and PH Core FHIR R4 Bundles.
  */
 
 const DEFAULT_PARTNER_URL = 'https://edu-api.wah.ph/api/v1/partner';
@@ -154,13 +155,140 @@ function str(v: unknown, fallback = ''): string {
   return v == null ? fallback : String(v).trim();
 }
 
-/** Forward a FHIR R4 Bundle produced by ADAPT iPaaS to Wahtermelon's Partner API. */
+function pickVital(val: unknown): number | undefined {
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? num : undefined;
+}
+
+/**
+ * Deterministic iHOMIS -> Wahtermelon Partner Dictionary builder.
+ * Also used to sanitize/fill defaults onto AI-generated Wahtermelon JSON or FHIR Bundles.
+ */
+export function normalizeWahtermelonPayload(
+  candidate: Record<string, unknown> | null | undefined,
+  rawSource?: unknown,
+  options?: WahtermelonOptions
+): Record<string, unknown> {
+  const { facilityCode: envFacility } = getWahtermelonConfig();
+  const raw = asObj(rawSource);
+  const cand = asObj(candidate);
+  const today = new Date().toISOString().slice(0, 10);
+
+  // If candidate is a FHIR Bundle, extract resources; otherwise use Partner Dictionary shape or raw fallback.
+  const entries = Array.isArray(cand.entry) ? cand.entry : [];
+  const resources = entries.map((e) => asObj(asObj(e).resource));
+  const fhirPatient = resources.find((r) => r.resourceType === 'Patient') || {};
+  const fhirEncounter = resources.find((r) => r.resourceType === 'Encounter') || {};
+  const fhirCondition = resources.find((r) => r.resourceType === 'Condition') || {};
+  const fhirObservations = resources.filter((r) => r.resourceType === 'Observation');
+
+  const cp = asObj(cand.patient);
+  const ce = asObj(cand.encounter);
+  const co = asObj(cand.observations);
+  const cd = asObj(cand.condition);
+  const cc = asObj(cand.consent);
+  const rawVitals = asObj(raw.vitals);
+
+  const name0 = firstObj(fhirPatient.name);
+  const givenArr = Array.isArray(name0.given) ? name0.given : [];
+  const suffixArr = Array.isArray(name0.suffix) ? name0.suffix : [];
+  const identifiers = Array.isArray(fhirPatient.identifier) ? fhirPatient.identifier.map(asObj) : [];
+  const philHealthIdent = identifiers.find((id) => str(id.system).toLowerCase().includes('philhealth')) || identifiers[0] || {};
+  const telecom0 = firstObj(fhirPatient.telecom);
+  const addr0 = firstObj(fhirPatient.address);
+  const addrLines = Array.isArray(addr0.line) ? addr0.line : [];
+
+  const rawGender = str(cp.gender || fhirPatient.gender || raw.sex, 'M').toUpperCase();
+  const gender = rawGender.startsWith('F') ? 'F' : 'M';
+  const rawCivil = str(cp.civilStatus || raw.civil_status, 'S').toUpperCase();
+  const rawFacility = str(options?.facilityCode || cp.facilityCode || raw.referring_facility_code, envFacility);
+  const facilityCode = rawFacility.toUpperCase().startsWith('DOH') ? rawFacility : envFacility;
+  const rawBarangay = str(options?.barangayCode || asObj(cp.address).barangayCode || raw.barangay_code, DEFAULT_BARANGAY_CODE);
+  const barangayCode = /^\d{6,10}$/.test(rawBarangay) ? rawBarangay : DEFAULT_BARANGAY_CODE;
+
+  const patient = {
+    givenName: str(cp.givenName || givenArr[0] || raw.patient_fname, 'Unknown'),
+    middleName: str(cp.middleName ?? givenArr[1] ?? raw.patient_mname) || null,
+    familyName: str(cp.familyName || name0.family || raw.patient_lname, 'Unknown'),
+    suffix: str(cp.suffix || suffixArr[0] || raw.patient_suffix) || 'NA',
+    birthDate: str(cp.birthDate || fhirPatient.birthDate || raw.dob, '1990-01-01'),
+    gender,
+    philHealthId: str(cp.philHealthId || philHealthIdent.value || raw.philhealth_no),
+    phoneNumber: str(cp.phoneNumber || telecom0.value || raw.contact_no),
+    civilStatus: CIVIL_STATUS_MAP[rawCivil] || 'SNGL',
+    address: {
+      street: str(asObj(cp.address).street || addrLines[0] || raw.address_street, 'N/A'),
+      barangayCode,
+    },
+    facilityCode,
+  };
+
+  const consent = {
+    consentSigned: cc.consentSigned !== false,
+    consentFormReference: str(options?.consentFormReference || cc.consentFormReference, 'https://adapt-ipaas.local/consent/ra10173'),
+  };
+
+  const rawClass = str(options?.encounterClass || ce.class || asObj(fhirEncounter.class).code, 'cn').toLowerCase();
+  const encounterClass = rawClass === 'amb' || !rawClass ? 'cn' : rawClass;
+  const encounter = {
+    class: encounterClass,
+    ...(str(ce.priority || asObj(fhirEncounter.priority).text || raw.priority)
+      ? { priority: str(ce.priority || asObj(fhirEncounter.priority).text || raw.priority) }
+      : {}),
+    facilityCode,
+    reason: str(ce.reason || firstObj(fhirEncounter.reasonCode).text || raw.referral_reason || raw.chief_complaint, 'iHOMIS Referral'),
+    consultDate: str(ce.consultDate, today),
+  };
+
+  const observations: Record<string, unknown> = { date: str(co.date, today) };
+  const vitalPairs: [string, unknown][] = [
+    ['bpSystolic', co.bpSystolic ?? rawVitals.bp_systolic ?? raw.bp_systolic],
+    ['bpDiastolic', co.bpDiastolic ?? rawVitals.bp_diastolic ?? raw.bp_diastolic],
+    ['heartRate', co.heartRate ?? rawVitals.heart_rate ?? raw.heart_rate],
+    ['temperature', co.temperature ?? rawVitals.temperature ?? raw.temperature],
+    ['respiratoryRate', co.respiratoryRate ?? rawVitals.respiratory_rate ?? raw.respiratory_rate],
+    ['spo2', co.spo2 ?? rawVitals.oxygen_saturation ?? raw.oxygen_saturation],
+    ['weight', co.weight ?? rawVitals.weight_kg ?? raw.weight_kg],
+    ['height', co.height ?? rawVitals.height_cm ?? raw.height_cm],
+  ];
+  for (const [k, v] of vitalPairs) {
+    const n = pickVital(v);
+    if (n !== undefined) observations[k] = n;
+  }
+  for (const obs of fhirObservations) {
+    const code = str(firstObj(asObj(obs.code).coding).code);
+    const key = LOINC_TO_VITAL[code];
+    const n = pickVital(asObj(obs.valueQuantity).value);
+    if (key && n !== undefined && observations[key] === undefined) {
+      observations[key] = n;
+    }
+  }
+
+  const coding0 = firstObj(asObj(fhirCondition.code).coding);
+  const icd10Code = str(cd.icd10Code || coding0.code || raw.diagnosis_code);
+  const condition = {
+    icd10Code,
+    ...(str(cd.display || coding0.display || raw.diagnosis_desc) ? { display: str(cd.display || coding0.display || raw.diagnosis_desc) } : {}),
+    ...(str(cd.chiefComplaint || firstObj(fhirCondition.note).text || raw.chief_complaint)
+      ? { chiefComplaint: str(cd.chiefComplaint || firstObj(fhirCondition.note).text || raw.chief_complaint) }
+      : {}),
+    clinicalStatus: str(cd.clinicalStatus || firstObj(asObj(fhirCondition.clinicalStatus).coding).code, 'active') || 'active',
+  };
+
+  return { patient, consent, encounter, observations, condition };
+}
+
+export function buildWahtermelonPayload(rawSource: unknown, options?: WahtermelonOptions): Record<string, unknown> {
+  return normalizeWahtermelonPayload(null, rawSource, options);
+}
+
+/** Forward normalized Partner Dictionary payload to Wahtermelon's /api/v1/partner endpoints. */
 export async function forwardToWahtermelon(
-  fhirBundle: Record<string, unknown>,
+  transformedPayload: Record<string, unknown>,
   rawSource?: unknown,
   options?: WahtermelonOptions
 ): Promise<WahtermelonForwardResult> {
-  const { partnerUrl, apiKey, facilityCode: envFacility } = getWahtermelonConfig();
+  const { partnerUrl, apiKey } = getWahtermelonConfig();
   const steps: WahtermelonStepResult[] = [];
   const ids: WahtermelonForwardResult['ids'] = {};
 
@@ -176,48 +304,14 @@ export async function forwardToWahtermelon(
     };
   }
 
-  const raw = asObj(rawSource);
-  const entries = Array.isArray(fhirBundle.entry) ? fhirBundle.entry : [];
-  const resources = entries.map((e) => asObj(asObj(e).resource));
-  const patientRes = resources.find((r) => r.resourceType === 'Patient') || {};
-  const encounterRes = resources.find((r) => r.resourceType === 'Encounter') || {};
-  const conditionRes = resources.find((r) => r.resourceType === 'Condition') || {};
-  const observationResList = resources.filter((r) => r.resourceType === 'Observation');
-
-  const name0 = asObj(Array.isArray(patientRes.name) ? patientRes.name[0] : undefined);
-  const givenArr = Array.isArray(name0.given) ? name0.given : [];
-  const suffixArr = Array.isArray(name0.suffix) ? name0.suffix : [];
-  const identifiers = Array.isArray(patientRes.identifier) ? patientRes.identifier.map(asObj) : [];
-  const philHealthIdent = identifiers.find((id) => str(id.system).toLowerCase().includes('philhealth')) || identifiers[0] || {};
-  const telecom0 = asObj(Array.isArray(patientRes.telecom) ? patientRes.telecom[0] : undefined);
-  const addr0 = asObj(Array.isArray(patientRes.address) ? patientRes.address[0] : undefined);
-  const addrLines = Array.isArray(addr0.line) ? addr0.line : [];
-
-  const rawGender = str(patientRes.gender || raw.sex, 'M').toUpperCase();
-  const gender = rawGender.startsWith('F') ? 'F' : 'M';
-  const rawCivil = str(raw.civil_status, 'S').toUpperCase();
-  const facilityCode = str(options?.facilityCode || raw.referring_facility_code, envFacility) || envFacility;
-  const barangayCode = str(options?.barangayCode || raw.barangay_code, DEFAULT_BARANGAY_CODE) || DEFAULT_BARANGAY_CODE;
-  const today = new Date().toISOString().slice(0, 10);
+  const normalized = normalizeWahtermelonPayload(transformedPayload, rawSource, options);
+  const patientBody = normalized.patient as Record<string, unknown>;
+  const consentBody = normalized.consent as Record<string, unknown>;
+  const encounterRaw = normalized.encounter as Record<string, unknown>;
+  const observationsBody = normalized.observations as Record<string, unknown>;
+  const conditionBody = normalized.condition as Record<string, unknown>;
 
   // 1. POST /patients
-  const patientBody = {
-    givenName: str(givenArr[0] || raw.patient_fname, 'Unknown'),
-    middleName: str(givenArr[1] || raw.patient_mname) || null,
-    familyName: str(name0.family || raw.patient_lname, 'Unknown'),
-    suffix: str(suffixArr[0] || raw.patient_suffix) || 'NA',
-    birthDate: str(patientRes.birthDate || raw.dob, '1990-01-01'),
-    gender,
-    philHealthId: str(philHealthIdent.value || raw.philhealth_no),
-    phoneNumber: str(telecom0.value || raw.contact_no),
-    civilStatus: CIVIL_STATUS_MAP[rawCivil] || 'SNGL',
-    address: {
-      street: str(addrLines[0] || raw.address_street, 'N/A'),
-      barangayCode,
-    },
-    facilityCode,
-  };
-
   const pRes = await partnerFetch(partnerUrl, '/patients', apiKey, 'POST', patientBody);
   const patientId = pRes.ok ? extractId<string>(pRes.data, 'patientId') : undefined;
   steps.push({ step: 'POST /patients', ok: pRes.ok && Boolean(patientId), status: pRes.status, id: patientId, error: pRes.message, code: pRes.code });
@@ -236,61 +330,35 @@ export async function forwardToWahtermelon(
   ids.patientId = patientId;
 
   // 2. POST /patients/{patientId}/consent
-  const cRes = await partnerFetch(partnerUrl, `/patients/${encodeURIComponent(patientId)}/consent`, apiKey, 'POST', {
-    consentSigned: true,
-    consentFormReference: str(options?.consentFormReference, 'https://adapt-ipaas.local/consent/ra10173'),
-  });
+  const cRes = await partnerFetch(partnerUrl, `/patients/${encodeURIComponent(patientId)}/consent`, apiKey, 'POST', consentBody);
   steps.push({ step: 'POST /patients/{id}/consent', ok: cRes.ok, status: cRes.status, error: cRes.message, code: cRes.code });
 
   // 3. POST /encounters
-  const encClassCode = str(options?.encounterClass || asObj(encounterRes.class).code, 'cn');
-  const encounterBody = {
-    patientId,
-    class: encClassCode === 'AMB' ? 'cn' : encClassCode.toLowerCase(),
-    priority: str(asObj(encounterRes.priority).text || raw.priority) || undefined,
-    facilityCode,
-    reason: str(asObj(Array.isArray(encounterRes.reasonCode) ? encounterRes.reasonCode[0] : undefined).text || raw.referral_reason || raw.chief_complaint, 'iHOMIS Referral'),
-    consultDate: today,
-  };
-
-  const eRes = await partnerFetch(partnerUrl, '/encounters', apiKey, 'POST', encounterBody);
+  const eRes = await partnerFetch(partnerUrl, '/encounters', apiKey, 'POST', { patientId, ...encounterRaw });
   const encounterId = eRes.ok ? extractId<number>(eRes.data, 'encounterId') : undefined;
   steps.push({ step: 'POST /encounters', ok: eRes.ok, status: eRes.status, id: encounterId, error: eRes.message, code: eRes.code });
   if (encounterId !== undefined) ids.encounterId = encounterId;
 
-  // 4. POST /observations (vitals from FHIR Observations or raw vitals)
-  const vitalsBody: Record<string, unknown> = { patientId, date: today };
-  if (encounterId !== undefined) vitalsBody.encounterId = encounterId;
-
-  let vitalCount = 0;
-  for (const obs of observationResList) {
-    const code = str(firstObj(asObj(obs.code).coding).code);
-    const key = LOINC_TO_VITAL[code];
-    const num = Number(asObj(obs.valueQuantity).value);
-    if (key && Number.isFinite(num) && num > 0) {
-      vitalsBody[key] = num;
-      vitalCount++;
-    }
-  }
-
-  if (vitalCount > 0) {
-    const oRes = await partnerFetch(partnerUrl, '/observations', apiKey, 'POST', vitalsBody);
+  // 4. POST /observations (only if vitals exist besides `date`)
+  if (Object.keys(observationsBody).length > 1) {
+    const oRes = await partnerFetch(partnerUrl, '/observations', apiKey, 'POST', {
+      patientId,
+      ...(encounterId !== undefined ? { encounterId } : {}),
+      ...observationsBody,
+    });
     const observationId = oRes.ok ? extractId<string>(oRes.data, 'observationId') : undefined;
     steps.push({ step: 'POST /observations', ok: oRes.ok, status: oRes.status, id: observationId, error: oRes.message, code: oRes.code });
     if (observationId) ids.observationId = observationId;
   }
 
   // 5. POST /conditions (final diagnosis)
-  const coding0 = firstObj(asObj(conditionRes.code).coding);
-  const icd10Code = str(coding0.code || raw.diagnosis_code);
+  const icd10Code = str(conditionBody.icd10Code);
   if (encounterId !== undefined && icd10Code) {
-    const note0 = firstObj(conditionRes.note);
-    const condStatus = str(firstObj(asObj(conditionRes.clinicalStatus).coding).code, 'active') || 'active';
     const dxRes = await partnerFetch(partnerUrl, '/conditions', apiKey, 'POST', {
       encounterId,
       icd10Code,
-      chiefComplaint: str(note0.text || raw.chief_complaint) || undefined,
-      clinicalStatus: condStatus,
+      ...(conditionBody.chiefComplaint ? { chiefComplaint: conditionBody.chiefComplaint } : {}),
+      clinicalStatus: conditionBody.clinicalStatus || 'active',
     });
     const conditionId = dxRes.ok ? extractId<number>(dxRes.data, 'conditionId') : undefined;
     steps.push({ step: 'POST /conditions', ok: dxRes.ok, status: dxRes.status, id: conditionId, error: dxRes.message, code: dxRes.code });

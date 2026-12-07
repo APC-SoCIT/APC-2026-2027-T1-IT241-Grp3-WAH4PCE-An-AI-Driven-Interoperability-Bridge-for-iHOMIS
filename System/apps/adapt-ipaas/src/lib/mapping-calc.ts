@@ -271,7 +271,54 @@ function extractFHIRData(payload: Record<string, unknown>): Row[] {
   return rows;
 }
 
+export function extractWahtermelonData(payload: Record<string, unknown>): Row[] {
+  const rows: Row[] = [];
+  const add = (cat: string, label: string, val: unknown) => {
+    if (val != null && String(val).trim()) rows.push({ category: cat, label, value: String(val).trim() });
+  };
+  const p = (payload.patient && typeof payload.patient === 'object' ? payload.patient : {}) as Record<string, unknown>;
+  const addr = (p.address && typeof p.address === 'object' ? p.address : {}) as Record<string, unknown>;
+  const e = (payload.encounter && typeof payload.encounter === 'object' ? payload.encounter : {}) as Record<string, unknown>;
+  const o = (payload.observations && typeof payload.observations === 'object' ? payload.observations : {}) as Record<string, unknown>;
+  const c = (payload.condition && typeof payload.condition === 'object' ? payload.condition : {}) as Record<string, unknown>;
+
+  add('Patient', 'Given Name', p.givenName);
+  add('Patient', 'Middle Name', p.middleName);
+  add('Patient', 'Family Name', p.familyName);
+  add('Patient', 'Suffix', p.suffix);
+  add('Patient', 'Birth Date', p.birthDate);
+  add('Patient', 'Gender', p.gender);
+  add('Patient', 'PhilHealth ID', p.philHealthId);
+  add('Patient', 'Phone', p.phoneNumber);
+  add('Patient', 'Address', addr.street);
+  add('Patient', 'City', addr.barangayCode);
+
+  add('Encounter', 'Class', e.class);
+  add('Encounter', 'Priority', e.priority);
+  add('Encounter', 'Facility', e.facilityCode);
+  add('Encounter', 'Reason', e.reason);
+
+  add('Vitals', 'BP Systolic', o.bpSystolic);
+  add('Vitals', 'BP Diastolic', o.bpDiastolic);
+  add('Vitals', 'Heart Rate', o.heartRate);
+  add('Vitals', 'Temperature', o.temperature);
+  add('Vitals', 'Respiratory Rate', o.respiratoryRate);
+  add('Vitals', 'SpO2', o.spo2);
+  add('Vitals', 'Weight (kg)', o.weight);
+  add('Vitals', 'Height (cm)', o.height);
+
+  add('Diagnosis', 'ICD-10 Code', c.icd10Code);
+  add('Diagnosis', 'Display', c.display);
+  add('Diagnosis', 'Chief Complaint', c.chiefComplaint);
+  add('Diagnosis', 'Clinical Status', c.clinicalStatus);
+
+  return rows;
+}
+
 function extractDataFields(payload: Record<string, unknown>): Row[] {
+  if ((payload as Record<string, unknown>)?.patient && (payload as Record<string, unknown>)?.encounter) {
+    return extractWahtermelonData(payload);
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if ((payload as any)?.resourceType === 'Bundle' || (payload as any)?.entry) return extractFHIRData(payload);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

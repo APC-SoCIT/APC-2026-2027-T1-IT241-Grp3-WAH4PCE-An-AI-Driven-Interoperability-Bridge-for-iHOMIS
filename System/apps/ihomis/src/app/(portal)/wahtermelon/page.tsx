@@ -162,7 +162,7 @@ function WahtermelonWorkspace() {
         <div>
           <h1 className="text-lg font-bold">Send to Wahtermelon</h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-            Dispatch a consented iHOMIS record through ADAPT iPaaS (HL7 v2 to FHIR R4) into Wahtermelon Partner API.
+            Dispatch a consented iHOMIS record through ADAPT iPaaS (HL7 v2 to Wahtermelon Partner API).
           </p>
         </div>
         <button onClick={loadData} className="portal-btn portal-btn-secondary text-xs">
@@ -332,7 +332,7 @@ function WahtermelonWorkspace() {
                   <div>
                     <span style={{ color: 'var(--color-text-muted)' }}>ADAPT Transaction ID:</span>{' '}
                     <strong>{result.transaction_id || 'N/A'}</strong>{' '}
-                    ({result.transformed ? 'HL7 v2 to FHIR R4 succeeded' : 'transform incomplete'})
+                    ({result.transformed ? 'HL7 v2 to Wahtermelon Partner AI transform succeeded' : 'transform incomplete'})
                   </div>
                   {result.message && <div style={{ color: result.success ? 'var(--color-success)' : 'var(--color-error)' }}>{result.message}</div>}
                 </div>

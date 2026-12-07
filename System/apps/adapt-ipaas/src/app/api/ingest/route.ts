@@ -6,7 +6,7 @@ import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
 import { normalizeSystem, directionOf, SYSTEM_WAH, SYSTEM_WAHTERMELON } from '@/lib/systems';
 import { getGatewaySettings, recordGatewayLog } from '@/lib/batch1';
-import { forwardToWahtermelon, type WahtermelonForwardResult } from '@/lib/wahtermelon';
+import { forwardToWahtermelon, buildWahtermelonPayload, normalizeWahtermelonPayload, type WahtermelonForwardResult } from '@/lib/wahtermelon';
 
 /**
  * Check the AI toggle setting from MongoDB.
@@ -87,7 +87,13 @@ export async function POST(request: NextRequest) {
 
     // Determine formats (default to legacy behavior if not specified)
     const sourceFormat: DataFormat = rawSourceFormat || (source_system === SYSTEM_WAH ? 'FHIR_R4' : 'HL7V2');
-    const destFormat: DataFormat = rawDestFormat || (destination_system === SYSTEM_WAH || destination_system === SYSTEM_WAHTERMELON ? 'FHIR_R4' : 'HL7V2');
+    const destFormat: DataFormat =
+      rawDestFormat ||
+      (destination_system === SYSTEM_WAHTERMELON
+        ? 'WAHTERMELON_PARTNER'
+        : destination_system === SYSTEM_WAH
+          ? 'FHIR_R4'
+          : 'HL7V2');
 
     if (source_system === destination_system) {
       return NextResponse.json(
@@ -210,7 +216,34 @@ export async function POST(request: NextRequest) {
     let transformResult: { success: boolean; data: Record<string, unknown> | null; error: string | null; usedModel?: string };
     let transformEngine: string;
 
-    if (!aiEnabled) {
+    if (direction === 'HL7V2_TO_WAHTERMELON') {
+      // Wahtermelon Partner Dictionary mode: use dedicated AI prompt when enabled, or deterministic Partner builder.
+      if (aiEnabled) {
+        transformResult = await transformWithAI(payload, direction);
+        transformEngine = 'AI';
+        if (!transformResult.success || !transformResult.data) {
+          console.warn(`[System (Internal)] AI failed for Wahtermelon: ${transformResult.error}. Using deterministic Wahtermelon builder.`);
+          transformResult = {
+            success: true,
+            data: buildWahtermelonPayload(payload, body.wahtermelon_options),
+            error: null,
+            usedModel: 'Wahtermelon Partner Fallback Mapper',
+          };
+          transformEngine = 'Algorithm';
+        } else {
+          // Enforce Partner Dictionary codes & UI overrides on AI output
+          transformResult.data = normalizeWahtermelonPayload(transformResult.data, payload, body.wahtermelon_options);
+        }
+      } else {
+        transformResult = {
+          success: true,
+          data: buildWahtermelonPayload(payload, body.wahtermelon_options),
+          error: null,
+          usedModel: 'Wahtermelon Partner Deterministic Mapper',
+        };
+        transformEngine = 'Algorithm';
+      }
+    } else if (!aiEnabled) {
       // ── Algorithm Mode: call Go mapper (perfect deterministic accuracy) ──
       console.log(`[System (Internal)] AI DISABLED — using Go Deterministic Mapper for Transaction ${transactionId}`);
       transformResult = await callGoMapper(payload, direction);

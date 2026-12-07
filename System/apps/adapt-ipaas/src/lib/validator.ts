@@ -111,6 +111,32 @@ export function validateIHOMISPayload(data: Record<string, unknown>): Validation
 }
 
 /**
+ * Validate a Wahtermelon Partner API (/api/v1/partner) dictionary payload
+ */
+export function validateWahtermelonPayload(data: Record<string, unknown>): ValidationResult {
+  const errors: string[] = [];
+  const patient = data.patient as Record<string, unknown> | undefined;
+  const encounter = data.encounter as Record<string, unknown> | undefined;
+
+  if (!patient || typeof patient !== 'object') {
+    errors.push('Payload must contain a patient object');
+  } else {
+    if (!patient.givenName) errors.push('Missing patient.givenName');
+    if (!patient.familyName) errors.push('Missing patient.familyName');
+    if (patient.gender !== 'M' && patient.gender !== 'F') {
+      errors.push('patient.gender must be "M" or "F"');
+    }
+    if (!patient.philHealthId) errors.push('Missing patient.philHealthId');
+  }
+
+  if (!encounter || typeof encounter !== 'object' || !encounter.class) {
+    errors.push('Payload must contain encounter.class');
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+/**
  * Validate based on transformation direction
  */
 export function validateTransformation(
@@ -121,6 +147,8 @@ export function validateTransformation(
     case 'HL7V2_TO_FHIR_R4':
     case 'IHOMIS_TO_FHIR':
       return validateFHIRBundle(data);
+    case 'HL7V2_TO_WAHTERMELON':
+      return validateWahtermelonPayload(data);
     case 'FHIR_R4_TO_HL7V2':
     case 'FHIR_TO_IHOMIS':
       return validateHL7V2Payload(data);

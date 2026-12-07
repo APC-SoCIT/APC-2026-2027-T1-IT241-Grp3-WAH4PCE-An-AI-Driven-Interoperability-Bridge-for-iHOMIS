@@ -9,6 +9,7 @@ import Alert from '@/components/Alert';
 import FilterPill from '@/components/FilterPill';
 import DropdownSelect, { type DropdownOption } from '@/components/DropdownSelect';
 import StatusBadge, { StateBadge } from '@/components/StatusBadge';
+import { extractWahtermelonData } from '@/lib/mapping-calc';
 
 async function safeFetch(url: string) {
   const res = await fetch(url);
@@ -247,6 +248,10 @@ function parseHL7v2String(hl7: string): { category: string; label: string; value
 
 // ─── Auto-detect and extract data from any payload ───
 function extractDataFields(payload: Record<string, unknown>): { category: string; label: string; value: string }[] {
+  // Wahtermelon Partner Dictionary payload
+  if ((payload as Record<string, unknown>)?.patient && (payload as Record<string, unknown>)?.encounter) {
+    return extractWahtermelonData(payload);
+  }
   // FHIR bundle
   if ((payload as any)?.resourceType === 'Bundle' || (payload as any)?.entry) {
     return extractFHIRData(payload);

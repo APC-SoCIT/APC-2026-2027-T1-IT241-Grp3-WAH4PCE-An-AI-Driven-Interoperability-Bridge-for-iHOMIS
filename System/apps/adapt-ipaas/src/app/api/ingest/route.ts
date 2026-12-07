@@ -7,6 +7,16 @@ import { fallbackTransform } from '@/lib/mapping-calc';
 import { normalizeSystem, directionOf, SYSTEM_WAH, SYSTEM_WAHTERMELON } from '@/lib/systems';
 import { getGatewaySettings, recordGatewayLog } from '@/lib/batch1';
 import { forwardToWahtermelon, buildWahtermelonPayload, normalizeWahtermelonPayload, type WahtermelonForwardResult } from '@/lib/wahtermelon';
+import {
+  enforceRateLimit,
+  getClientIp,
+  hasPayloadConsent,
+  requireAuth,
+  sanitizeExternalError,
+  validateOutboundUrl,
+} from '@/lib/security';
+
+const MAX_INGEST_BYTES = 100 * 1024; // 100 KB
 
 /**
  * Check the AI toggle setting from MongoDB.
@@ -57,8 +67,35 @@ async function callGoMapper(
  * HL7V2, FHIR_R4
  */
 export async function POST(request: NextRequest) {
+  const { auth, error } = await requireAuth(request);
+  if (error) return error;
+
+  const ip = getClientIp(request);
+  const rateLimitCap = auth.kind === 'apikey' ? auth.rateLimit : 30;
+  const limited = enforceRateLimit(`ingest:${auth.kind === 'apikey' ? auth.keyId : ip}`, rateLimitCap, 60_000);
+  if (limited) return limited;
+
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > MAX_INGEST_BYTES) {
+    return NextResponse.json({ success: false, message: 'Payload exceeds 100KB limit' }, { status: 413 });
+  }
+
   try {
-    const body = await request.json();
+    const rawText = await request.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_INGEST_BYTES) {
+      return NextResponse.json({ success: false, message: 'Payload exceeds 100KB limit' }, { status: 413 });
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ success: false, message: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, message: 'Request body must be a JSON object' }, { status: 400 });
+    }
+
     const {
       source_system: rawSourceSystem,
       destination_system: rawDestinationSystem,
@@ -66,10 +103,46 @@ export async function POST(request: NextRequest) {
       destination_format: rawDestFormat,
       payload,
       original_json,
-      consent_signed,
       request_id,
       ipaas_transaction_id
-    } = body;
+    } = body as {
+      source_system?: string;
+      destination_system?: string;
+      source_format?: DataFormat;
+      destination_format?: DataFormat;
+      payload?: unknown;
+      original_json?: unknown;
+      request_id?: string;
+      ipaas_transaction_id?: string;
+      webhook_url?: string;
+      wahtermelon_options?: Record<string, unknown>;
+      version_etag?: unknown;
+    };
+
+    if (
+      typeof rawSourceSystem !== 'string' ||
+      typeof rawDestinationSystem !== 'string' ||
+      rawSourceSystem.length > 64 ||
+      rawDestinationSystem.length > 64
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'source_system and destination_system must be strings <= 64 chars' },
+        { status: 400 }
+      );
+    }
+
+    // SSRF guard: custom webhook_url is admin-only and must pass outbound URL validation.
+    let validatedWebhookUrl: string | null = null;
+    if (body.webhook_url !== undefined && body.webhook_url !== null && body.webhook_url !== '') {
+      if (auth.role !== 'admin') {
+        return NextResponse.json({ success: false, message: 'Forbidden: custom webhook_url requires admin role' }, { status: 403 });
+      }
+      const urlCheck = validateOutboundUrl(String(body.webhook_url));
+      if (!urlCheck.ok) {
+        return NextResponse.json({ success: false, message: `Invalid webhook_url: ${urlCheck.error}` }, { status: 400 });
+      }
+      validatedWebhookUrl = urlCheck.url;
+    }
 
     // Normalize system names so "wah-hospital" / "WAH_HOSPITAL" / "ihomis" / "iHOMIS" all resolve
     // to the same canonical system before any routing or comparison.
@@ -104,9 +177,9 @@ export async function POST(request: NextRequest) {
 
     console.log(`[External Microservice (ADAPT)] Received from ${source_system} (${sourceFormat}) → ${destination_system} (${destFormat})`);
 
-    // --- 1b. Check patient data privacy consent ---
-    if (!consent_signed) {
-      const consentError = 'Patient data privacy consent form not signed or agreed. Record cannot be processed without patient consent per Republic Act 10173 (Data Privacy Act of 2012).';
+    // --- 1b. Check patient data privacy consent inside the payload (RA 10173) ---
+    if (!hasPayloadConsent(payload)) {
+      const consentError = 'Patient data privacy consent form not signed or agreed inside payload. Record cannot be processed without patient consent per Republic Act 10173 (Data Privacy Act of 2012).';
       console.warn(`[System (Internal)] QUARANTINED — No consent: ${consentError}`);
 
       const rawPayloadForDb = typeof payload === 'string'
@@ -316,8 +389,8 @@ export async function POST(request: NextRequest) {
     // External systems can pass `webhook_url` to receive the transformed payload.
     // Falls back to env vars, then localhost defaults for local dev.
     const resolveWebhookUrl = (): string => {
-      // 1. Explicit webhook_url in the request body (for external integrations)
-      if (body.webhook_url) return body.webhook_url.replace(/\/+$/, '');
+      // 1. Explicit validated webhook_url in the request body (admin only)
+      if (validatedWebhookUrl) return validatedWebhookUrl;
       // 2. Environment variable per system with smart production fallback
       if (destination_system === SYSTEM_WAH) {
         const url =
@@ -339,14 +412,17 @@ export async function POST(request: NextRequest) {
     let forwardError = '';
     let forwardingDetail: WahtermelonForwardResult | undefined;
 
-    if (destination_system === SYSTEM_WAHTERMELON && !body.webhook_url) {
+    if (destination_system === SYSTEM_WAHTERMELON && !validatedWebhookUrl) {
       forwardingDetail = await forwardToWahtermelon(
         transformResult.data ?? {},
         original_json || rawPayloadForDb,
-        body.wahtermelon_options
+        body.wahtermelon_options as Record<string, unknown> | undefined
       );
       forwardSuccess = forwardingDetail.success;
-      forwardError = forwardingDetail.error || '';
+      forwardError = forwardingDetail.error ? sanitizeExternalError(forwardingDetail.error) : '';
+      if (forwardingDetail.error) {
+        forwardingDetail = { ...forwardingDetail, error: forwardError };
+      }
     } else {
       const webhookUrl = resolveWebhookUrl();
 
@@ -360,8 +436,6 @@ export async function POST(request: NextRequest) {
             payload: transformResult.data,
             raw_source_payload: original_json || rawPayloadForDb,
             request_id,
-            // Consent was verified at the gate above; tell the receiver so it does not
-            // have to (wrongly) assume "no consent" for a record the iPaaS already authorized.
             consent_signed: true,
             direction: direction_label,
           }),
@@ -372,18 +446,19 @@ export async function POST(request: NextRequest) {
           forwardError = `Webhook returned ${forwardResponse.status}`;
         }
       } catch (err) {
-        forwardError = err instanceof Error ? err.message : 'Webhook request failed';
+        forwardError = sanitizeExternalError(err instanceof Error ? err.message : 'Webhook request failed');
         console.warn(`[External Microservice (ADAPT)] Forward to ${destination_system} failed: ${forwardError}`);
       }
     }
 
     // --- 7. Update MongoDB with final status ---
     const finalStatus = 'SUCCESS';
+    const safeForwardNote = forwardError ? sanitizeExternalError(forwardError) : '';
     await updateById('adapt_transaction_logs', transactionId, {
         status: finalStatus,
         transformed_payload: transformResult.data,
         transform_engine: transformEngine,
-        error_message: forwardSuccess ? null : `Forwarding note: ${forwardError}`,
+        error_message: forwardSuccess ? null : `Forwarding note: ${safeForwardNote}`,
       });
 
     console.log(`[System (Internal)] Transaction ${transactionId} → ${finalStatus} (model: ${transformResult.usedModel})`);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateById } from '@/lib/mongodb';
 import { isWAH } from '@/lib/systems';
+import { enforceRateLimit, getClientIp, requireAuth } from '@/lib/security';
 
 const WAH_API_URL = (
   process.env.WAH_API_URL ||
@@ -25,6 +26,12 @@ const PORTAL_API_URL = (
  * Updates the iPaaS transaction to QUARANTINED.
  */
 export async function POST(request: NextRequest) {
+  const { error } = await requireAuth(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`decline:${getClientIp(request)}`, 30, 60_000);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { request_id, destination_system, message, ipaas_transaction_id } = body;

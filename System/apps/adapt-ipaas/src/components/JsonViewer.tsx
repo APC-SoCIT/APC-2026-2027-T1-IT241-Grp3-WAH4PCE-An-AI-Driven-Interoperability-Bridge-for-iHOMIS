@@ -1,31 +1,49 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 interface JsonViewerProps {
   data: Record<string, unknown> | null;
   title?: string;
   maxHeight?: string;
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
+const TOKEN_RE =
+  /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
 
-function syntaxHighlight(json: string): string {
-  // Escape first so payload text can never inject markup, then wrap tokens.
-  return escapeHtml(json).replace(
-    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
-    (match) => {
-      let cls = 'json-number';
-      if (/^"/.test(match)) {
-        cls = /:$/.test(match) ? 'json-key' : 'json-string';
-      } else if (/true|false/.test(match)) {
-        cls = 'json-boolean';
-      } else if (/null/.test(match)) {
-        cls = 'json-null';
-      }
-      return `<span class="${cls}">${match}</span>`;
+/** Renders syntax-highlighted JSON purely as React text nodes (no dangerouslySetInnerHTML). */
+function renderHighlightedJson(json: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  TOKEN_RE.lastIndex = 0;
+  while ((match = TOKEN_RE.exec(json)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(json.slice(lastIndex, match.index));
     }
-  );
+    const token = match[0];
+    let cls = 'json-number';
+    if (token.startsWith('"')) {
+      cls = token.endsWith(':') ? 'json-key' : 'json-string';
+    } else if (token === 'true' || token === 'false') {
+      cls = 'json-boolean';
+    } else if (token === 'null') {
+      cls = 'json-null';
+    }
+    nodes.push(
+      <span key={key++} className={cls}>
+        {token}
+      </span>
+    );
+    lastIndex = TOKEN_RE.lastIndex;
+  }
+
+  if (lastIndex < json.length) {
+    nodes.push(json.slice(lastIndex));
+  }
+  return nodes;
 }
 
 export default function JsonViewer({ data, title, maxHeight = '500px' }: JsonViewerProps) {
@@ -37,7 +55,7 @@ export default function JsonViewer({ data, title, maxHeight = '500px' }: JsonVie
     );
   }
 
-  const highlighted = syntaxHighlight(JSON.stringify(data, null, 2));
+  const formatted = JSON.stringify(data, null, 2);
 
   return (
     <div className="min-w-0">
@@ -48,8 +66,9 @@ export default function JsonViewer({ data, title, maxHeight = '500px' }: JsonVie
         tabIndex={0}
         role="region"
         aria-label={title ?? 'JSON data'}
-        dangerouslySetInnerHTML={{ __html: highlighted }}
-      />
+      >
+        {renderHighlightedJson(formatted)}
+      </div>
     </div>
   );
 }

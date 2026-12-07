@@ -1,14 +1,20 @@
 import { NextRequest } from 'next/server';
 import { findOneDoc, updateById } from '@/lib/mongodb';
 import { fail, listProviders, ok, PROVIDERS_COL, recordGatewayLog, type PractitionerItem, type ProviderRecord } from '@/lib/batch1';
+import { enforceRateLimit, getClientIp, requireAdmin, requireAuth } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
 /** GET /api/practitioners — Flatten all practitioners across registered providers. */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const { auth, error } = await requireAuth(request);
+  if (error) return error;
+
   try {
-    const { listProviders: lp } = { listProviders };
-    const providers = await lp();
+    let providers = await listProviders();
+    if (auth.kind === 'apikey' && auth.role !== 'admin' && auth.providerId) {
+      providers = providers.filter((p) => p.id === auth.providerId);
+    }
     const rows = providers.flatMap((p) =>
       (p.practitionerList || []).map((pr) => ({ ...pr, providerId: p.id, providerName: p.name, facilityCode: p.facilityCode }))
     );
@@ -22,6 +28,12 @@ export async function GET() {
 /** POST /api/practitioners — Add a practitioner to a provider's practitionerList. */
 export async function POST(request: NextRequest) {
   const started = Date.now();
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`practitioners-write:${getClientIp(request)}`, 20, 60_000);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const providerId = String(body.providerId || '').trim();
@@ -63,6 +75,12 @@ export async function POST(request: NextRequest) {
 /** PUT /api/practitioners — Update an existing practitioner inside a provider (or move providers). */
 export async function PUT(request: NextRequest) {
   const started = Date.now();
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`practitioners-write:${getClientIp(request)}`, 20, 60_000);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const providerId = String(body.providerId || '').trim();
@@ -130,6 +148,12 @@ export async function PUT(request: NextRequest) {
 /** DELETE /api/practitioners?providerId=...&code=... — Remove a practitioner from a provider. */
 export async function DELETE(request: NextRequest) {
   const started = Date.now();
+  const { error } = await requireAdmin(request);
+  if (error) return error;
+
+  const limited = enforceRateLimit(`practitioners-write:${getClientIp(request)}`, 20, 60_000);
+  if (limited) return limited;
+
   try {
     const { searchParams } = new URL(request.url);
     const providerId = String(searchParams.get('providerId') || '').trim();

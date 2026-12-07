@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getCollection, insertDoc, findOneDoc, updateDoc } from './mongodb';
 
@@ -41,12 +42,19 @@ export async function recordGatewayLog(entry: {
   clientIp?: string; providerId?: string; requestBody?: unknown; responseBody?: unknown;
 }): Promise<void> {
   try {
+    let resolvedIp = entry.clientIp;
+    if (!resolvedIp) {
+      try {
+        const h = await headers();
+        resolvedIp = h.get('cf-connecting-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+      } catch { resolvedIp = '127.0.0.1'; }
+    }
     const now = new Date();
     const block = (title: string, body: unknown) =>
       body === undefined ? '' : `┌─ ${title}\n  ${JSON.stringify(body, null, 2).replace(/\n/g, '\n  ')}\n└─`;
     const content = [
       `┌─ METADATA\n  Method: ${entry.method}\n  URL: ${entry.url}\n  Status: ${entry.statusCode}\n  Duration: ${entry.durationMs ?? 0}ms\n└─`,
-      `┌─ CLIENT INFORMATION\n  IP: ${entry.clientIp || '127.0.0.1'}\n  Provider ID: ${entry.providerId || 'system'}\n└─`,
+      `┌─ CLIENT INFORMATION\n  IP: ${resolvedIp}\n  Provider ID: ${entry.providerId || 'system'}\n└─`,
       block('REQUEST BODY', entry.requestBody),
       block('RESPONSE BODY', entry.responseBody),
     ].filter(Boolean).join('\n');
@@ -55,7 +63,7 @@ export async function recordGatewayLog(entry: {
       date: now.toISOString().slice(0, 10),
       timestamp: now.toISOString(),
       method: entry.method, url: entry.url, statusCode: entry.statusCode,
-      durationMs: entry.durationMs ?? 0, clientIp: entry.clientIp || '127.0.0.1',
+      durationMs: entry.durationMs ?? 0, clientIp: resolvedIp,
       providerId: entry.providerId, content,
     });
   } catch { /* Audit logging must never break primary API execution. */ }

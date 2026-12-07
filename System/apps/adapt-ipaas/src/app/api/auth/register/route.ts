@@ -1,15 +1,34 @@
-import { NextResponse } from 'next/server';
-import { findOneDoc, insertDoc, isDuplicateKeyError } from '@/lib/mongodb';
+import { NextRequest, NextResponse } from 'next/server';
+import { findOneDoc, getCollection, insertDoc, isDuplicateKeyError } from '@/lib/mongodb';
 import bcrypt from 'bcryptjs';
-import { SignJWT } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'super-secret-fallback-key-replace-me-in-production');
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    // Allow registration only if explicitly enabled, bootstrapping an empty DB, or requested by a signed-in admin.
+    if (process.env.ALLOW_SELF_REGISTER !== 'true') {
+      const userCount = await (await getCollection('app_users')).countDocuments({}, { limit: 1 });
+      if (userCount > 0) {
+        const token = request.cookies.get('auth_token')?.value;
+        let authorized = false;
+        if (token) {
+          try { await jwtVerify(token, JWT_SECRET); authorized = true; } catch { authorized = false; }
+        }
+        if (!authorized) {
+          return NextResponse.json({ error: 'Public registration is disabled. Sign in as an admin to add users.' }, { status: 403 });
+        }
+      }
+    }
+
     const { username, name, email, password } = await request.json();
 
-    if (!username || !name || !email || !password) {
+    if (
+      typeof username !== 'string' || typeof name !== 'string' ||
+      typeof email !== 'string' || typeof password !== 'string' ||
+      !username.trim() || !name.trim() || !email.trim() || !password
+    ) {
       return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
     }
 

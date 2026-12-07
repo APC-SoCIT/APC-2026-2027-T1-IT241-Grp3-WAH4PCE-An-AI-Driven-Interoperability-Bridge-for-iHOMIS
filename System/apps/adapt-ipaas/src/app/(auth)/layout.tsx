@@ -2,7 +2,7 @@ import React from "react";
 import Image from "next/image";
 
 /**
- * Split-screen shell for /login, /register and /forgot-password.
+ * Split-screen shell for /login and /register.
  * Desktop: ~40% brand panel (top: brand, middle: hero + copy, bottom: status pill) / ~60% form.
  * Below lg the two panes stack in one column and the large hero mark is hidden.
  */

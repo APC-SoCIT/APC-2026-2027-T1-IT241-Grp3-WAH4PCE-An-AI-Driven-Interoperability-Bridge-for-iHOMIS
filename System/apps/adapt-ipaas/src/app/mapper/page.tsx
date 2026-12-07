@@ -576,6 +576,12 @@ const lockIcon = (
   </svg>
 );
 
+const unlockIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" />
+  </svg>
+);
+
 // Hashable payload panel component. Shows a SHA-256 hash until the user chooses to show the payload.
 function HashablePayload({ label, payload }: { label: string; payload: Record<string, unknown> | null }) {
   const [revealed, setRevealed] = useState(false);
@@ -601,7 +607,7 @@ function HashablePayload({ label, payload }: { label: string; payload: Record<st
   return (
     <SectionCard
       title={label}
-      subtitle={revealed ? 'Payload is showing' : 'Payload is hidden'}
+      subtitle={revealed ? 'Payload is decrypted' : 'Payload is encrypted'}
       actions={
         <button
           type="button"
@@ -609,8 +615,8 @@ function HashablePayload({ label, payload }: { label: string; payload: Record<st
           aria-expanded={revealed}
           className={`ipaas-btn ${revealed ? 'ipaas-btn-secondary' : 'ipaas-btn-primary'}`}
         >
-          {lockIcon}
-          {revealed ? 'Hide payload' : 'Show payload'}
+          {revealed ? lockIcon : unlockIcon}
+          {revealed ? 'Encrypt' : 'Decrypt'}
         </button>
       }
     >
@@ -629,8 +635,8 @@ function HashablePayload({ label, payload }: { label: string; payload: Record<st
             <p className="text-[14px] font-semibold text-ink-2">SHA-256</p>
             <p className="font-mono text-[14px] text-ink break-all">{hash}</p>
           </div>
-          <Alert tone="info" title="Payloads are hidden by default">
-            They show as a hash until you choose Show payload.
+          <Alert tone="info" title="Payloads are encrypted by default">
+            They show as a hash until you choose Decrypt.
           </Alert>
         </div>
       )}
@@ -729,7 +735,7 @@ function MapperContent() {
     <AppShell>
       <PageHeader
         title="Data Mapper"
-        subtitle="Compare what was sent with what was received. Payloads stay hidden as a hash until you show them."
+        subtitle="Compare what was sent with what was received. Payloads stay encrypted as a hash until you decrypt them."
       />
 
       {loading ? (

@@ -124,10 +124,6 @@ export default function LoginPage() {
           {loading ? "Signing in…" : isLocked ? `Locked (${remainingTime}s)` : "Sign in"}
         </button>
       </form>
-
-      <p className="mt-6 text-[16px] text-ink-2">
-        No account yet? Ask your facility administrator to set one up.
-      </p>
     </div>
   );
 }

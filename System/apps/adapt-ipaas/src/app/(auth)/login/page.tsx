@@ -48,7 +48,9 @@ export default function LoginPage() {
       });
 
       if (res.ok) {
-        router.push("/");
+        const nextParam = new URLSearchParams(window.location.search).get('next') || '/';
+        const safeTarget = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/';
+        router.push(safeTarget);
         router.refresh();
       } else {
         const data = await res.json();

@@ -1,0 +1,41 @@
+version: 2
+
+# Weekly update PRs. Minor and patch bumps are grouped into one PR per ecosystem to keep the noise down.
+# Major bumps (for example a new Next.js major) arrive as their own PR so they get a deliberate review.
+updates:
+  - package-ecosystem: npm
+    directory: /System
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /System
+    schedule:
+      interval: weekly
+      day: monday
+
+  - package-ecosystem: docker
+    directory: /System/apps/adapt-ipaas/go-mapper
+    schedule:
+      interval: weekly
+      day: monday
+
+  - package-ecosystem: gomod
+    directory: /System/apps/adapt-ipaas/go-mapper
+    schedule:
+      interval: weekly
+      day: monday

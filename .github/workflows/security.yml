@@ -1,0 +1,89 @@
+name: Security
+
+# Report-only checks: they surface problems but never block a merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * 1" # Mondays 02:00 UTC, so new advisories show up even when nobody is pushing
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Known-vulnerable dependencies that ship to production (devDependencies are excluded).
+  npm-audit:
+    name: npm audit (production deps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: System
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # `npm audit` reads the lockfile, so installing is unnecessary.
+      - name: Audit
+        continue-on-error: true # advisories pending an upgrade must not turn every PR red
+        run: |
+          npm audit --omit=dev --audit-level=high 2>&1 | tee audit.txt
+          audit_status="${PIPESTATUS[0]}" # read right away: the next command overwrites PIPESTATUS
+          {
+            echo "### npm audit (production dependencies, high and above)"
+            echo '```'
+            cat audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # tee hides npm's exit code; surface it so the step shows as failed (but still non-blocking).
+          exit "$audit_status"
+
+  # CodeQL static analysis and dependency review only work on public repositories, or private ones with
+  # GitHub Advanced Security. They run automatically on a public repo. For a private one, turn them on by
+  # adding a repository variable named ENABLE_ADVANCED_SECURITY with the value true
+  # (Settings -> Secrets and variables -> Actions -> Variables).
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: ${{ github.event.repository.private == false || vars.ENABLE_ADVANCED_SECURITY == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, go]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}
+
+  dependency-review:
+    name: Dependency review
+    if: ${{ github.event_name == 'pull_request' && (github.event.repository.private == false || vars.ENABLE_ADVANCED_SECURITY == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

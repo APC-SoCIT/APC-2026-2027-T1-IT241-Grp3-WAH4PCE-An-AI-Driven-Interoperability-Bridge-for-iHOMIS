@@ -1,0 +1,14 @@
+{
+  "adapt-ipaas": {
+    "eslint": 38,
+    "tsc": 0
+  },
+  "ihomis": {
+    "eslint": 3,
+    "tsc": 3
+  },
+  "wah-hospital": {
+    "eslint": 6,
+    "tsc": 0
+  }
+}

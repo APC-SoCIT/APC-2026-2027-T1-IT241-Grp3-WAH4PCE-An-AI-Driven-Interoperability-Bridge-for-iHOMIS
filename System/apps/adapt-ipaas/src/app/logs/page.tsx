@@ -39,27 +39,22 @@ export default function SystemLogsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadDates = useCallback(async () => {
-    setLoadingDates(true);
     try {
       const res = await fetch('/api/logs/dates');
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load log dates');
       const list: LogDate[] = json.data || [];
       setDates(list);
-      if (list.length > 0 && !selectedDate) {
-        setSelectedDate(list[0].date);
-      }
+      setSelectedDate(prev => prev || (list[0]?.date ?? null));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load logs');
     } finally {
       setLoadingDates(false);
     }
-  }, [selectedDate]);
+  }, []);
 
   const loadLogsForDate = useCallback(async (date: string) => {
-    setLoadingLogs(true);
-    setSelectedLog(null);
     try {
       const res = await fetch(`/api/logs/${date}?limit=50`);
       const json = await res.json();
@@ -73,12 +68,47 @@ export default function SystemLogsPage() {
   }, []);
 
   useEffect(() => {
-    loadDates();
-  }, [loadDates]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/logs/dates');
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load log dates');
+        const list: LogDate[] = json.data || [];
+        if (!cancelled) {
+          setDates(list);
+          setSelectedDate(prev => prev || (list[0]?.date ?? null));
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load logs');
+      } finally {
+        if (!cancelled) setLoadingDates(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
-    if (selectedDate) loadLogsForDate(selectedDate);
-  }, [selectedDate, loadLogsForDate]);
+    if (!selectedDate) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/logs/${selectedDate}?limit=50`);
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load logs');
+        if (!cancelled) {
+          setLogs(json.data?.logs || []);
+          setSelectedLog(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load logs');
+      } finally {
+        if (!cancelled) setLoadingLogs(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedDate]);
 
   const openDetail = async (item: LogSummary) => {
     if (!selectedDate) return;

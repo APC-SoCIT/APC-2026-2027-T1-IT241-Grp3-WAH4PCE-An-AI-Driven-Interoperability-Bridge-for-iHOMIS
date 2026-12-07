@@ -78,8 +78,24 @@ export default function ProvidersPage() {
   }, []);
 
   useEffect(() => {
-    loadProviders();
-  }, [loadProviders]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/providers');
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load providers');
+        if (!cancelled) {
+          setProviders(json.data || []);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load providers');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const openCreate = () => {
     setEditing(null);

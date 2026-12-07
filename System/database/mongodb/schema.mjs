@@ -58,6 +58,55 @@ export const DATABASES = {
         idx({ username: 1 }, 'app_users_username_key', true),
       ],
     },
+    gateway_providers: {
+      required: ['id', 'name', 'type', 'facilityCode', 'baseUrl'],
+      properties: {
+        id: S(),
+        name: S(200),
+        type: ENUM(['hospital', 'clinic', 'laboratory', 'pharmacy', 'imaging', 'other']),
+        facilityCode: S(100),
+        location: S(200),
+        baseUrl: S(500),
+        practitionerListEndpoint: SN(500),
+        gatewayAuthKey: SN(200),
+        isActive: BOOL,
+      },
+      indexes: [
+        idx({ id: 1 }, 'gateway_providers_pkey', true),
+        idx({ facilityCode: 1 }, 'idx_gateway_providers_facility'),
+      ],
+    },
+    gateway_api_keys: {
+      required: ['id', 'prefix', 'keyHash', 'owner', 'role'],
+      properties: {
+        id: S(),
+        prefix: S(32),
+        keyHash: S(128),
+        owner: S(200),
+        providerId: SN(),
+        role: ENUM(['admin', 'user']),
+        isActive: BOOL,
+      },
+      indexes: [
+        idx({ id: 1 }, 'gateway_api_keys_pkey', true),
+        idx({ prefix: 1 }, 'idx_gateway_api_keys_prefix'),
+      ],
+    },
+    gateway_logs: {
+      required: ['id', 'date', 'timestamp', 'method', 'url', 'statusCode'],
+      properties: {
+        id: S(),
+        date: S(10),
+        timestamp: S(64),
+        method: S(16),
+        url: S(500),
+        statusCode: { bsonType: 'number' },
+      },
+      indexes: [
+        idx({ id: 1 }, 'gateway_logs_pkey', true),
+        idx({ date: -1, timestamp: -1 }, 'idx_gateway_logs_date_ts'),
+      ],
+    },
   },
   ihomis: {
     ihomis_patients: {

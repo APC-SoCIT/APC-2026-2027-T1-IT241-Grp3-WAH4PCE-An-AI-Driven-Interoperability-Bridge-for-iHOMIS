@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
@@ -33,23 +33,25 @@ export default function PractitionersPage() {
   const [providerStatus, setProviderStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [practitionerStatus, setPractitionerStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
 
-  const loadDirectory = useCallback(async () => {
-    try {
-      const res = await fetch('/api/providers');
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load practitioner directory');
-      setProviders(json.data || []);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load directory');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadDirectory();
-  }, [loadDirectory]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/providers');
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load practitioner directory');
+        if (!cancelled) {
+          setProviders(json.data || []);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load directory');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const filteredProviders = useMemo(() => {
     const q = search.trim().toLowerCase();

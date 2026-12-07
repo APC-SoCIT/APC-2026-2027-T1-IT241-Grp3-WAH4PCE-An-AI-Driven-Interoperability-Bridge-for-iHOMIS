@@ -61,13 +61,30 @@ export default function ApiKeysPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [kRes, pRes] = await Promise.all([fetch('/api/apikeys'), fetch('/api/providers')]);
+        const [kJson, pJson] = await Promise.all([kRes.json(), pRes.json()]);
+        if (!kRes.ok || !kJson.success) throw new Error(kJson.error || 'Failed to load API keys');
+        if (!cancelled) {
+          setApiKeys(kJson.data || []);
+          setProviders(pJson.data || []);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load API keys');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
-  const providerName = (id?: string) => {
+  const providerName = useCallback((id?: string) => {
     if (!id) return '—';
     return providers.find(p => p.id === id)?.name || `${id.slice(0, 8)}...`;
-  };
+  }, [providers]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,7 +159,7 @@ export default function ApiKeysPage() {
         providerName(k.providerId).toLowerCase().includes(q)
       );
     });
-  }, [apiKeys, search, statusFilter, roleFilter, providers]);
+  }, [apiKeys, search, statusFilter, roleFilter, providerName]);
 
   return (
     <AppShell>

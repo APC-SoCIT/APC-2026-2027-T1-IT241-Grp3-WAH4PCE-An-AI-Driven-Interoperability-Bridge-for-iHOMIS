@@ -5,6 +5,7 @@ import type { DataFormat } from '@/lib/ai';
 import { validateTransformation } from '@/lib/validator';
 import { fallbackTransform } from '@/lib/mapping-calc';
 import { normalizeSystem, directionOf, SYSTEM_WAH } from '@/lib/systems';
+import { getGatewaySettings, recordGatewayLog } from '@/lib/batch1';
 
 /**
  * Check the AI toggle setting from MongoDB.
@@ -245,8 +246,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // --- 5. Validate the transformed output ---
-    const validation = validateTransformation(transformResult.data, direction);
+    // --- 5. Validate the transformed output (unless disabled in Batch 1 Settings) ---
+    const gwSettings = await getGatewaySettings();
+    const validation = gwSettings.validatorDisabled
+      ? { valid: true, errors: [] }
+      : validateTransformation(transformResult.data, direction);
 
     if (!validation.valid) {
       const errorMsg = `Validation errors: ${validation.errors.join('; ')}`;
@@ -258,6 +262,13 @@ export async function POST(request: NextRequest) {
         });
 
       console.error(`[System (Internal)] Transaction ${transactionId} QUARANTINED: ${errorMsg}`);
+      await recordGatewayLog({
+        method: 'POST',
+        url: '/api/ingest',
+        statusCode: 400,
+        requestBody: { source_system, destination_system, sourceFormat, destFormat },
+        responseBody: { transaction_id: transactionId, status: 'QUARANTINED', message: errorMsg },
+      });
 
       return NextResponse.json({
         success: false,
@@ -331,6 +342,13 @@ export async function POST(request: NextRequest) {
       });
 
     console.log(`[System (Internal)] Transaction ${transactionId} → ${finalStatus} (model: ${transformResult.usedModel})`);
+    await recordGatewayLog({
+      method: 'POST',
+      url: '/api/ingest',
+      statusCode: 200,
+      requestBody: { source_system, destination_system, sourceFormat, destFormat },
+      responseBody: { transaction_id: transactionId, status: finalStatus, forwarded: forwardSuccess },
+    });
 
     return NextResponse.json({
       success: true,

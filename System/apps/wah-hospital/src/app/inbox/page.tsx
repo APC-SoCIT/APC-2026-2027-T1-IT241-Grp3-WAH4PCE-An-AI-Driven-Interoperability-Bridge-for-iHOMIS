@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -165,9 +166,9 @@ export default function InboxPage() {
                       <p className="text-sm font-medium">{rec.patient_name}</p>
                       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>From: iHOMIS (DOH) · {new Date(rec.created_at).toLocaleString()}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(139,92,246,0.08)', color: '#6d28d9' }}>FHIR R4</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(5,150,105,0.08)', color: 'var(--color-success)' }}>Received</span>
+                      <StatusBadge status="RECEIVED" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs mb-2">
@@ -213,36 +214,32 @@ export default function InboxPage() {
                       {viewMode === 'summary' ? (
                         <div className="rounded overflow-hidden" style={{ border: '1px solid var(--color-border)' }}>
                           <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
-                            Received Data Fields — Present vs Missing
+                            Received Data Fields — Filled vs Missing
                           </div>
                           <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                             {Object.entries(fields).map(([key, val]) => (
                               <div key={key} className="flex items-center justify-between px-3 py-2 text-xs" style={{ borderColor: 'var(--color-border)' }}>
                                 <span style={{ color: 'var(--color-text-secondary)' }}>{key}</span>
                                 {val ? (
-                                  <span className="flex items-center gap-1.5 font-medium">
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} />
+                                  <span className="flex flex-wrap items-center justify-end gap-2 text-right font-medium">
                                     {val}
+                                    <StatusBadge status="FILLED" />
                                   </span>
                                 ) : (
-                                  <span className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} />
-                                    Not provided
-                                  </span>
+                                  <StatusBadge status="MISSING" />
                                 )}
                               </div>
                             ))}
                           </div>
                           <div className="px-3 py-2 text-xs flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
-                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} /> Present: {Object.values(fields).filter(Boolean).length}</span>
-                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} /> Missing: {Object.values(fields).filter(v => !v).length}</span>
+                            <StatusBadge status="FILLED" label={`Filled: ${Object.values(fields).filter(Boolean).length}`} />
+                            <StatusBadge status="MISSING" label={`Missing: ${Object.values(fields).filter(v => !v).length}`} />
                           </div>
                         </div>
                       ) : viewMode === 'compare' ? (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                           <div>
                             <div className="flex items-center gap-1.5 mb-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: '#92400e' }} />
                               <span className="text-xs font-semibold uppercase tracking-wide">Original — iHOMIS Source Data</span>
                             </div>
                             <pre className="p-3 rounded text-xs overflow-auto whitespace-pre-wrap" style={{ background: 'var(--color-bg-primary)', border: '1px solid var(--color-border)', maxHeight: '500px' }}>
@@ -251,7 +248,6 @@ export default function InboxPage() {
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5 mb-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: '#166534' }} />
                               <span className="text-xs font-semibold uppercase tracking-wide">Transformed — FHIR R4 Bundle</span>
                             </div>
                             <pre className="p-3 rounded text-xs overflow-auto whitespace-pre-wrap" style={{ background: 'var(--color-bg-primary)', border: '1px solid var(--color-border)', maxHeight: '500px' }}>

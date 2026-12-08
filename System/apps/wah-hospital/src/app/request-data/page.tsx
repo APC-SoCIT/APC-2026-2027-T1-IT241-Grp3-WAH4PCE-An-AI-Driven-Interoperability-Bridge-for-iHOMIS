@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -155,20 +156,13 @@ export default function RequestDataPage() {
                 <thead><tr><th>Target</th><th>PhilHealth</th><th>Patient</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody>
                   {requests.map(req => {
-                    const statusColors: Record<string, { bg: string; color: string }> = {
-                      PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#92400e' },
-                      COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#166534' },
-                      FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
-                      DECLINED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
-                    };
-                    const st = statusColors[req.status] || statusColors.PENDING;
                     return (
                       <tr key={req.id}>
                         <td className="text-sm">{req.target_org}</td>
                         <td className="text-xs font-mono">{req.philhealth_no || '—'}</td>
                         <td className="text-sm">{req.patient_name || '—'}</td>
                         <td>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>{req.status}</span>
+                          <StatusBadge status={req.status} />
                         </td>
                         <td className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{new Date(req.created_at).toLocaleString()}</td>
                       </tr>

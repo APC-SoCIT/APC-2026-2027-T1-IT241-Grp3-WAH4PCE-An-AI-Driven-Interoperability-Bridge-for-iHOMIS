@@ -3,7 +3,7 @@
 /* ──────────────────────────────────────────────────────────────
    iHOMIS (blue brand)
    Shares the ADAPT iPaaS design tokens (adapt-ipaas/src/app/globals.css);
-   only the brand color and sidebar differ.
+   only the brand color differs.
    Accessibility floor: body 16px, nothing under 14px, tap targets
    44px+, WCAG 2.2 AA contrast, visible focus on every control.
    ────────────────────────────────────────────────────────────── */
@@ -15,14 +15,11 @@
   --color-bg-card: #ffffff;
   --color-bg-input: #ffffff;
   --color-bg-disabled: #ecebf2;
-  --color-bg-sidebar: #1b1b2f;
-  --color-bg-sidebar-hover: #2a2a45;
 
   /* Text */
   --color-text-primary: #111827;
   --color-text-secondary: #4b5563;
   --color-text-muted: #4b5563;
-  --color-text-sidebar: #c7c7dc;
 
   /* Borders (inputs and buttons need 3:1 against white) */
   --color-border: #e5e7eb;
@@ -105,19 +102,6 @@
   box-shadow: var(--shadow-card);
 }
 
-/* ── Sidebar ─────────────────────────────────────────────── */
-.portal-sidebar-link {
-  display: flex; align-items: center; gap: 10px;
-  min-height: 44px; padding: 8px 12px; border-radius: 8px;
-  color: var(--color-text-sidebar); font-size: 16px; font-weight: 500; line-height: 1.25;
-  text-decoration: none; transition: background-color 0.12s ease;
-}
-.portal-sidebar-link svg { flex-shrink: 0; }
-.portal-sidebar-link:hover { background: var(--color-bg-sidebar-hover); color: #fff; }
-.portal-sidebar-link.active { background: var(--color-accent); color: #fff; font-weight: 600; }
-/* #2563eb is too faint on the dark sidebar, so the ring is lighter there */
-.portal-sidebar-link:focus-visible { outline-color: #93c5fd; }
-
 /* ── Inputs ──────────────────────────────────────────────── */
 .portal-input {
   display: block; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px;
@@ -175,6 +159,11 @@
 }
 .toast-success { background: var(--color-success-bg); border-color: var(--color-success); color: var(--color-success); }
 .toast-error { background: var(--color-error-bg); border-color: var(--color-error); color: var(--color-error); }
+
+/* Keep toasts above the mobile bottom navigation */
+@media (max-width: 63.999rem) {
+  .toast { bottom: 84px; }
+}
 
 /* ── Tables ──────────────────────────────────────────────── */
 .data-table { width: 100%; border-collapse: collapse; }

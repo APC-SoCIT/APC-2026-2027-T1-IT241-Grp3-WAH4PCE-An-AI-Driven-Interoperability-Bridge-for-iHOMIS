@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect } from 'react';
-import WAHSidebar from '@/components/Sidebar';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -79,8 +78,6 @@ export default function RequestDataPage() {
 
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="mb-5">
           <h1 className="text-lg font-semibold">Request Data from iHOMIS</h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
@@ -184,7 +181,6 @@ export default function RequestDataPage() {
         </div>
 
         {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
-      </main>
     </>
   );
 }

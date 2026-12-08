@@ -1,11 +1,8 @@
 'use client';
-import WAHSidebar from '@/components/Sidebar';
 
 export default function WAHDashboard() {
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="mb-6">
           <h1 className="text-lg font-semibold">Dashboard</h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Wireless Access for Health — PH Core HL7 FHIR R4 Compliant System</p>
@@ -54,7 +51,6 @@ export default function WAHDashboard() {
             <a href="/records" className="wah-btn wah-btn-secondary text-sm">Records</a>
           </div>
         </div>
-      </main>
     </>
   );
 }

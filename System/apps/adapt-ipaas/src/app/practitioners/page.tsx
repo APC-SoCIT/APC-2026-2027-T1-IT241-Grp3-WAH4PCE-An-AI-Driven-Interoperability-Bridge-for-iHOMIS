@@ -8,6 +8,7 @@ import SectionCard from '@/components/SectionCard';
 import MetricCard from '@/components/MetricCard';
 import EmptyState from '@/components/EmptyState';
 import Alert from '@/components/Alert';
+import ConfirmModal from '@/components/ConfirmModal';
 import { SelectField, TextField } from '@/components/FormControls';
 import { apiJson } from '@/lib/api-client';
 
@@ -31,6 +32,14 @@ export default function PractitionersPage() {
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [form, setForm] = useState({ providerId: '', code: '', display: '', active: true });
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'danger' | 'primary';
+    action: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -59,8 +68,7 @@ export default function PractitionersPage() {
     setModalOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const savePractitioner = async () => {
     setFormError(null);
     setSaving(true);
     try {
@@ -95,6 +103,21 @@ export default function PractitionersPage() {
     }
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editTarget) {
+      setConfirmState({
+        title: 'Confirm Edit Practitioner',
+        message: `Save changes to practitioner "${form.display.trim() || editTarget.originalCode}"?`,
+        confirmLabel: 'Save Changes',
+        tone: 'primary',
+        action: savePractitioner,
+      });
+      return;
+    }
+    await savePractitioner();
+  };
+
   const toggleStatus = async (providerId: string, pr: PractitionerItem) => {
     try {
       await apiJson('/api/practitioners', {
@@ -108,17 +131,24 @@ export default function PractitionersPage() {
     }
   };
 
-  const handleDelete = async (providerId: string, pr: PractitionerItem) => {
-    if (!window.confirm(`Delete practitioner "${pr.display}" (${pr.code})?`)) return;
-    try {
-      await apiJson(`/api/practitioners?providerId=${encodeURIComponent(providerId)}&code=${encodeURIComponent(pr.code)}`, {
-        method: 'DELETE',
-      });
-      setNotice(`Deleted practitioner "${pr.display}".`);
-      await reload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete practitioner');
-    }
+  const handleDelete = (providerId: string, pr: PractitionerItem) => {
+    setConfirmState({
+      title: 'Delete Practitioner',
+      message: `Delete practitioner "${pr.display}" (${pr.code})? This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      action: async () => {
+        try {
+          await apiJson(`/api/practitioners?providerId=${encodeURIComponent(providerId)}&code=${encodeURIComponent(pr.code)}`, {
+            method: 'DELETE',
+          });
+          setNotice(`Deleted practitioner "${pr.display}".`);
+          await reload();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to delete practitioner');
+        }
+      },
+    });
   };
 
   const filtered = useMemo(() => {
@@ -281,6 +311,21 @@ export default function PractitionersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        busy={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try { await confirmState.action(); }
+          finally { setConfirmBusy(false); setConfirmState(null); }
+        }}
+      />
     </AppShell>
   );
 }

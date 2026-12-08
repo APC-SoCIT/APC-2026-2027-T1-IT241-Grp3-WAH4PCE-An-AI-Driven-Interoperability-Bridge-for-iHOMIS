@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
 import EmptyState from '@/components/EmptyState';
 import Alert from '@/components/Alert';
+import ConfirmModal from '@/components/ConfirmModal';
 import { SelectField, TextField } from '@/components/FormControls';
 import { apiJson } from '@/lib/api-client';
 
@@ -47,6 +48,14 @@ export default function ProvidersPage() {
   const [editing, setEditing] = useState<Provider | null | undefined>(undefined);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'danger' | 'primary';
+    action: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -74,8 +83,7 @@ export default function ProvidersPage() {
     } : EMPTY_FORM);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveProvider = async () => {
     setFormError(null);
     setSaving(true);
     try {
@@ -96,24 +104,47 @@ export default function ProvidersPage() {
     } finally { setSaving(false); }
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editing) {
+      setConfirmState({
+        title: 'Confirm Edit Provider',
+        message: `Save changes to "${form.name.trim() || editing.name}"?`,
+        confirmLabel: 'Save Changes',
+        tone: 'primary',
+        action: saveProvider,
+      });
+      return;
+    }
+    await saveProvider();
+  };
+
   const runAction = async (fn: () => Promise<unknown>, msg?: string) => {
     try { await fn(); if (msg) setNotice(msg); await reload(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Action failed'); }
   };
 
-  const handleToggleStatus = async () => {
+  const handleToggleStatus = () => {
     if (!editing) return;
     const nextActive = !editing.isActive;
-    setFormError(null);
-    setSaving(true);
-    try {
-      await apiJson(`/api/providers/${editing.id}/status`, { method: 'POST', body: JSON.stringify({ active: nextActive }) });
-      setEditing({ ...editing, isActive: nextActive });
-      setNotice(`${nextActive ? 'Enabled' : 'Disabled'} "${editing.name}".`);
-      await reload();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Status update failed');
-    } finally { setSaving(false); }
+    setConfirmState({
+      title: `${nextActive ? 'Enable' : 'Disable'} Provider`,
+      message: `${nextActive ? 'Enable' : 'Disable'} "${editing.name}"?`,
+      confirmLabel: nextActive ? 'Enable' : 'Disable',
+      tone: nextActive ? 'primary' : 'danger',
+      action: async () => {
+        setFormError(null);
+        setSaving(true);
+        try {
+          await apiJson(`/api/providers/${editing.id}/status`, { method: 'POST', body: JSON.stringify({ active: nextActive }) });
+          setEditing({ ...editing, isActive: nextActive });
+          setNotice(`${nextActive ? 'Enabled' : 'Disabled'} "${editing.name}".`);
+          await reload();
+        } catch (err) {
+          setFormError(err instanceof Error ? err.message : 'Status update failed');
+        } finally { setSaving(false); }
+      },
+    });
   };
 
   const filtered = useMemo(() => {
@@ -175,7 +206,19 @@ export default function ProvidersPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
                         <button type="button" onClick={() => openModal(p)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Edit</button>
-                        <button type="button" onClick={() => window.confirm(`Delete provider "${p.name}"?`) && runAction(() => apiJson(`/api/providers/${p.id}`, { method: 'DELETE' }), `Deleted "${p.name}".`)} className="ipaas-btn ipaas-btn-danger-quiet text-[14px]">Delete</button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmState({
+                            title: 'Delete Provider',
+                            message: `Delete provider "${p.name}"? This action cannot be undone.`,
+                            confirmLabel: 'Delete',
+                            tone: 'danger',
+                            action: () => runAction(() => apiJson(`/api/providers/${p.id}`, { method: 'DELETE' }), `Deleted "${p.name}".`),
+                          })}
+                          className="ipaas-btn ipaas-btn-danger-quiet text-[14px]"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -225,6 +268,21 @@ export default function ProvidersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        busy={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try { await confirmState.action(); }
+          finally { setConfirmBusy(false); setConfirmState(null); }
+        }}
+      />
     </AppShell>
   );
 }

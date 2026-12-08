@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader';
 import SectionCard from '@/components/SectionCard';
 import EmptyState from '@/components/EmptyState';
 import Alert from '@/components/Alert';
+import ConfirmModal from '@/components/ConfirmModal';
 import { SelectField, TextField } from '@/components/FormControls';
 import { apiJson } from '@/lib/api-client';
 
@@ -29,6 +30,14 @@ export default function ApiKeysPage() {
   const [editingKey, setEditingKey] = useState<ApiKey | null>(null);
   const [form, setForm] = useState({ owner: '', role: 'user' as ApiKeyRole, providerId: '', rateLimit: 100, isActive: true });
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'danger' | 'primary';
+    action: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -52,8 +61,7 @@ export default function ApiKeysPage() {
     [providers]
   );
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveApiKey = async () => {
     setError(null);
     setSaving(true);
     try {
@@ -78,9 +86,46 @@ export default function ApiKeysPage() {
     } finally { setSaving(false); }
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingKey) {
+      setConfirmState({
+        title: 'Confirm Edit API Key',
+        message: `Save changes to API key "${form.owner.trim() || editingKey.owner}" (${editingKey.prefix}...)?`,
+        confirmLabel: 'Save Changes',
+        tone: 'primary',
+        action: saveApiKey,
+      });
+      return;
+    }
+    await saveApiKey();
+  };
+
   const runAction = async (fn: () => Promise<unknown>, msg: string) => {
     try { await fn(); setNotice(msg); await reload(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Action failed'); }
+  };
+
+  const handleToggleKeyStatus = () => {
+    if (!editingKey) return;
+    const revoking = editingKey.isActive;
+    setConfirmState({
+      title: revoking ? 'Revoke API Key' : 'Enable API Key',
+      message: revoking
+        ? `Revoke key ${editingKey.prefix}... (${editingKey.owner})? External gateways using this key will be blocked.`
+        : `Re-enable key ${editingKey.prefix}... (${editingKey.owner})?`,
+      confirmLabel: revoking ? 'Revoke' : 'Enable',
+      tone: revoking ? 'danger' : 'primary',
+      action: async () => {
+        if (revoking) {
+          await runAction(() => apiJson(`/api/apikeys/${editingKey.id}/revoke`, { method: 'POST' }), `Revoked ${editingKey.prefix}...`);
+        } else {
+          await runAction(() => apiJson(`/api/apikeys/${editingKey.id}`, { method: 'PUT', body: JSON.stringify({ isActive: true }) }), `Re-enabled ${editingKey.prefix}...`);
+        }
+        setEditingKey({ ...editingKey, isActive: !revoking });
+        setForm({ ...form, isActive: !revoking });
+      },
+    });
   };
 
   const openModal = (k: ApiKey | null = null) => {
@@ -153,12 +198,19 @@ export default function ApiKeysPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
                         <button type="button" onClick={() => openModal(k)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Edit</button>
-                        {k.isActive ? (
-                          <button type="button" onClick={() => window.confirm(`Revoke key ${k.prefix}...?`) && runAction(() => apiJson(`/api/apikeys/${k.id}/revoke`, { method: 'POST' }), `Revoked ${k.prefix}...`)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Revoke</button>
-                        ) : (
-                          <button type="button" onClick={() => runAction(() => apiJson(`/api/apikeys/${k.id}`, { method: 'PUT', body: JSON.stringify({ isActive: true }) }), `Re-enabled ${k.prefix}...`)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Enable</button>
-                        )}
-                        <button type="button" onClick={() => window.confirm(`Delete key ${k.prefix}...?`) && runAction(() => apiJson(`/api/apikeys/${k.id}`, { method: 'DELETE' }), `Deleted ${k.prefix}...`)} className="ipaas-btn ipaas-btn-danger-quiet text-[14px]">Delete</button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmState({
+                            title: 'Delete API Key',
+                            message: `Delete key ${k.prefix}... (${k.owner})? This action cannot be undone.`,
+                            confirmLabel: 'Delete',
+                            tone: 'danger',
+                            action: () => runAction(() => apiJson(`/api/apikeys/${k.id}`, { method: 'DELETE' }), `Deleted ${k.prefix}...`),
+                          })}
+                          className="ipaas-btn ipaas-btn-danger-quiet text-[14px]"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -200,15 +252,44 @@ export default function ApiKeysPage() {
                     <option value="active">Active</option><option value="revoked">Revoked</option>
                   </SelectField>
                 )}
-                <div className="flex justify-end gap-3 border-t border-line-soft pt-4">
-                  <button type="button" onClick={() => setDialogOpen(false)} className="ipaas-btn ipaas-btn-secondary">Cancel</button>
-                  <button type="submit" disabled={saving} className="ipaas-btn ipaas-btn-primary">{saving ? 'Saving...' : editingKey ? 'Save Changes' : 'Generate Key'}</button>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+                  <div>
+                    {editingKey && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleToggleKeyStatus}
+                        className="ipaas-btn ipaas-btn-secondary"
+                      >
+                        {editingKey.isActive ? 'Revoke' : 'Enable'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-3">
+                    <button type="button" onClick={() => setDialogOpen(false)} className="ipaas-btn ipaas-btn-secondary">Cancel</button>
+                    <button type="submit" disabled={saving} className="ipaas-btn ipaas-btn-primary">{saving ? 'Saving...' : editingKey ? 'Save Changes' : 'Generate Key'}</button>
+                  </div>
                 </div>
               </form>
             )}
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        busy={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try { await confirmState.action(); }
+          finally { setConfirmBusy(false); setConfirmState(null); }
+        }}
+      />
     </AppShell>
   );
 }

@@ -1,56 +1,92 @@
 'use client';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import PageHeader from '@/components/PageHeader';
+import SectionCard from '@/components/SectionCard';
+import StatTile from '@/components/StatTile';
+
+interface Row {
+  source?: string;
+  status?: string;
+}
+
+/** The endpoint's rows, or null when they could not be loaded. */
+async function fetchRows(url: string): Promise<Row[] | null> {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    const body = await res.json();
+    return res.ok && body.success && Array.isArray(body.data) ? body.data : null;
+  } catch {
+    return null;
+  }
+}
+
+const iconProps = {
+  width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+  strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
+};
 
 export default function WAHDashboard() {
+  // undefined = loading, null = failed
+  const [patients, setPatients] = useState<Row[] | null | undefined>(undefined);
+  const [requests, setRequests] = useState<Row[] | null | undefined>(undefined);
+
+  const load = useCallback(() => {
+    fetchRows('/api/patients').then(setPatients);
+    fetchRows('/api/requests').then(setRequests);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const retry = () => {
+    setPatients(undefined);
+    setRequests(undefined);
+    load();
+  };
+
+  const total = patients && patients.length;
+  // Same rule as the Received Records page: sent to us and not yet accepted.
+  const inbox = patients && patients.filter(p => p.source === 'RECEIVED' && p.status === 'RECEIVED').length;
+  const pending = requests && requests.filter(r => r.status === 'PENDING').length;
+  const failed = patients === null || requests === null;
+
   return (
     <>
-        <div className="mb-6">
-          <h1 className="text-lg font-semibold">Dashboard</h1>
-          <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Wireless Access for Health — PH Core HL7 FHIR R4 Compliant System</p>
+      <PageHeader title="Dashboard" subtitle="Patient records and data requests that need your attention." />
+
+      {failed && (
+        <div role="alert" className="consent-warning mb-4 flex-wrap justify-between">
+          <p className="text-[16px] font-medium">Some counts could not be loaded.</p>
+          <button type="button" onClick={retry} className="wah-btn wah-btn-secondary">Try again</button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="wah-card p-5">
-            <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>System</p>
-            <p className="text-base font-semibold mt-1">WAH v1.0</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>PH Core HL7 FHIR R4</p>
-          </div>
-          <div className="wah-card p-5">
-            <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Database</p>
-            <p className="text-base font-semibold mt-1">MongoDB</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Dedicated WAH instance</p>
-          </div>
-          <div className="wah-card p-5">
-            <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Exchange Format</p>
-            <p className="text-base font-semibold mt-1">FHIR R4 Bundle</p>
-            <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Patient, Encounter, Observation, Condition</p>
-          </div>
+      )}
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTile
+          label="Total Records"
+          value={total}
+          hint={inbox ? 'Includes inbox records' : undefined}
+          icon={<svg {...iconProps}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>}
+        />
+        <StatTile
+          label="Pending Incoming Requests"
+          value={pending}
+          icon={<svg {...iconProps}><circle cx="12" cy="12" r="10" /><polyline points="12 6.5 12 12 15.5 14" /></svg>}
+        />
+        <StatTile
+          label="Received Inbox Records"
+          value={inbox}
+          icon={<svg {...iconProps}><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>}
+        />
+      </div>
+
+      <SectionCard title="Quick actions">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Link href="/save" className="wah-btn wah-btn-primary">New Patient Record</Link>
+          <Link href="/records" className="wah-btn wah-btn-secondary">View Records</Link>
+          <Link href="/requests" className="wah-btn wah-btn-secondary">Incoming Requests</Link>
         </div>
-        <div className="wah-card p-6">
-          <h2 className="text-sm font-semibold mb-4">Data Exchange Workflow</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(5,150,105,0.08)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent-bright)" strokeWidth="1.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium">1. Save Record</h3>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Store patient data locally as FHIR R4 Bundle</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(37,99,235,0.08)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="1.5"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium">2. Receive Data</h3>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Get converted FHIR R4 from iHOMIS</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-3 mt-5 pt-4 border-t" style={{ borderColor: 'var(--color-border)' }}>
-            <a href="/save" className="wah-btn wah-btn-primary text-sm">New FHIR Record</a>
-            <a href="/records" className="wah-btn wah-btn-secondary text-sm">Records</a>
-          </div>
-        </div>
+      </SectionCard>
     </>
   );
 }

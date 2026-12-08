@@ -19,6 +19,8 @@ interface LogsPageResponse { logs: LogSummary[]; total: number; page: number; li
 export default function SystemLogsPage() {
   const [dates, setDates] = useState<LogDate[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>('');
+  const [methodFilter, setMethodFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -28,6 +30,13 @@ export default function SystemLogsPage() {
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const buildLogsUrl = useCallback((targetDate: string, targetPage: number) => {
+    const qs = new URLSearchParams({ page: String(targetPage), limit: String(LOGS_PAGE_SIZE) });
+    if (methodFilter !== 'ALL') qs.set('method', methodFilter);
+    if (statusFilter !== 'ALL') qs.set('status', statusFilter);
+    return `/api/logs/${targetDate}?${qs.toString()}`;
+  }, [methodFilter, statusFilter]);
+
   const refresh = useCallback(async () => {
     try {
       const list = await apiJson<LogDate[]>('/api/logs/dates');
@@ -35,7 +44,7 @@ export default function SystemLogsPage() {
       const target = selectedDate || list[0]?.date || '';
       if (target) {
         setSelectedDate(target);
-        const data = await apiJson<LogsPageResponse>(`/api/logs/${target}?page=${page}&limit=${LOGS_PAGE_SIZE}`);
+        const data = await apiJson<LogsPageResponse>(buildLogsUrl(target, page));
         setLogs(data.logs || []);
         setTotal(data.total ?? 0);
         setTotalPages(data.totalPages ?? 1);
@@ -43,7 +52,7 @@ export default function SystemLogsPage() {
       setError(null);
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load logs'); }
     finally { setLoadingDates(false); setLoadingLogs(false); }
-  }, [selectedDate, page]);
+  }, [selectedDate, page, buildLogsUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +66,7 @@ export default function SystemLogsPage() {
   useEffect(() => {
     if (!selectedDate) return;
     let cancelled = false;
-    apiJson<LogsPageResponse>(`/api/logs/${selectedDate}?page=${page}&limit=${LOGS_PAGE_SIZE}`)
+    apiJson<LogsPageResponse>(buildLogsUrl(selectedDate, page))
       .then(data => {
         if (!cancelled) {
           setLogs(data.logs || []);
@@ -69,7 +78,7 @@ export default function SystemLogsPage() {
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load logs'); })
       .finally(() => { if (!cancelled) setLoadingLogs(false); });
     return () => { cancelled = true; };
-  }, [selectedDate, page]);
+  }, [selectedDate, page, buildLogsUrl]);
 
   const openDetail = (id: string) => {
     if (!selectedDate) return;
@@ -96,6 +105,36 @@ export default function SystemLogsPage() {
             disabled={loadingDates || dates.length === 0}
             options={dates.length > 0 ? dates.map(d => ({ value: d.date, label: `${d.date} (${d.count})` })) : [{ value: '', label: loadingDates ? 'Loading dates...' : 'No log dates' }]}
             onChange={val => { setSelectedDate(val); setPage(1); setSelectedLog(null); }}
+          />
+        </div>
+        <div className="w-full sm:w-48">
+          <DropdownSelect
+            id="log-method-filter"
+            label="Method"
+            value={methodFilter}
+            options={[
+              { value: 'ALL', label: 'All methods' },
+              { value: 'GET', label: 'GET' },
+              { value: 'POST', label: 'POST' },
+              { value: 'PUT', label: 'PUT' },
+              { value: 'PATCH', label: 'PATCH' },
+              { value: 'DELETE', label: 'DELETE' },
+            ]}
+            onChange={val => { setMethodFilter(val); setPage(1); setSelectedLog(null); }}
+          />
+        </div>
+        <div className="w-full sm:w-52">
+          <DropdownSelect
+            id="log-status-filter"
+            label="Status"
+            value={statusFilter}
+            options={[
+              { value: 'ALL', label: 'All statuses' },
+              { value: '2xx', label: '2xx (Success)' },
+              { value: '4xx', label: '4xx (Client Error)' },
+              { value: '5xx', label: '5xx (Server Error)' },
+            ]}
+            onChange={val => { setStatusFilter(val); setPage(1); setSelectedLog(null); }}
           />
         </div>
       </div>

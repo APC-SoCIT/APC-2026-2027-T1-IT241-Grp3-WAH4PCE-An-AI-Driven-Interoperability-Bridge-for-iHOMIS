@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect } from 'react';
-import WAHSidebar from '@/components/Sidebar';
 import ConsentFormModal from '@/components/ConsentFormModal';
 
 async function safeFetch(url: string, opts?: RequestInit) {
@@ -204,8 +203,6 @@ export default function RecordsPage() {
 
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="mb-5">
           <h1 className="text-lg font-semibold">Records</h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>All FHIR records — locally saved and accepted from inbox.</p>
@@ -372,7 +369,6 @@ export default function RecordsPage() {
         )}
         {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
         <ConsentFormModal open={showConsent} onClose={() => setShowConsent(false)} />
-      </main>
     </>
   );
 }

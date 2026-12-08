@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect } from 'react';
-import WAHSidebar from '@/components/Sidebar';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -134,8 +133,6 @@ export default function InboxPage() {
 
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="mb-5 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-semibold">Inbox</h1>
@@ -307,7 +304,6 @@ export default function InboxPage() {
         )}
 
         {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
-      </main>
     </>
   );
 }

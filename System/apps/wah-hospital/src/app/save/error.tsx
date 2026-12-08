@@ -1,7 +1,6 @@
 'use client'; // Error boundaries must be Client Components
 
 import { useEffect } from 'react';
-import WAHSidebar from '@/components/Sidebar';
 
 export default function SaveError({
   error,
@@ -16,8 +15,6 @@ export default function SaveError({
 
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="wah-card p-5 max-w-xl" role="alert">
         <h2 className="wah-section-title">Something went wrong on this form</h2>
         <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
@@ -27,7 +24,6 @@ export default function SaveError({
           Try again
         </button>
         </div>
-      </main>
     </>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import WAHSidebar from '@/components/Sidebar';
 import ConsentFormModal from '@/components/ConsentFormModal';
 import Field, { SectionStatus, countFilled } from '@/components/FormField';
 import { generateWahSample } from '@/lib/sampleData';
@@ -191,8 +190,6 @@ export default function SaveFHIRRecordPage() {
 
   return (
     <>
-      <WAHSidebar />
-      <main className="flex-1 p-6 overflow-auto">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-semibold">New FHIR Patient Record</h1>
@@ -329,7 +326,6 @@ export default function SaveFHIRRecordPage() {
         </div>
         {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
         <ConsentFormModal open={showConsent} onClose={() => setShowConsent(false)} />
-      </main>
     </>
   );
 }

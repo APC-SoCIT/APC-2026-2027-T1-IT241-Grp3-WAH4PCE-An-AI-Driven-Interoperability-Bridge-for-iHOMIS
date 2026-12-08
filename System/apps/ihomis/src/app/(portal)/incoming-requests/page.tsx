@@ -32,6 +32,7 @@ interface IncomingRequest {
 export default function IncomingRequestsPage() {
   const [requests, setRequests] = useState<IncomingRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{type:'success'|'error', msg:string}|null>(null);
 
@@ -40,13 +41,27 @@ export default function IncomingRequestsPage() {
   // Note: Since we simplified the backend, incoming requests are handled
   // automatically by the /api/incoming-requests endpoint. This page is
   // for visibility — showing what WAH has requested from iHOMIS.
-  const fetchRequests = async () => {
-    const data = await safeFetch('/api/incoming-requests');
-    if (data.success) {
+  /** Reloads the list. Resolves to false when it could not be loaded. */
+  const fetchRequests = async (): Promise<boolean> => {
+    try {
+      const data = await safeFetch('/api/incoming-requests');
+      if (!data.success) return false;
       const sorted = (data.data || []).sort((a: IncomingRequest, b: IncomingRequest) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setRequests(sorted);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    const ok = await fetchRequests();
+    setRefreshing(false);
+    if (ok) showToast('success', 'Requests updated.');
+    else showToast('error', 'Could not refresh requests. Please try again.');
   };
 
   useEffect(() => { fetchRequests(); const i = setInterval(fetchRequests, 5000); return () => clearInterval(i); }, []);
@@ -157,16 +172,16 @@ export default function IncomingRequestsPage() {
 
   return (
     <>
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold">Incoming Requests</h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
             Data requests from WAH Hospital asking for iHOMIS patient records. You can approve or decline each request.
           </p>
         </div>
-        <button onClick={() => { setLoading(true); setTimeout(() => setLoading(false), 500); }} className="portal-btn portal-btn-secondary text-xs flex items-center gap-1.5">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
-          Refresh
+        <button type="button" onClick={handleRefresh} disabled={loading || refreshing} aria-busy={refreshing} className="portal-btn portal-btn-secondary shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={refreshing ? 'animate-spin' : undefined}><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          {refreshing ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 
@@ -241,7 +256,7 @@ export default function IncomingRequestsPage() {
         </div>
       )}
 
-      {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
+      {toast && <div role="status" className={`toast toast-${toast.type}`}>{toast.msg}</div>}
     </>
   );
 }

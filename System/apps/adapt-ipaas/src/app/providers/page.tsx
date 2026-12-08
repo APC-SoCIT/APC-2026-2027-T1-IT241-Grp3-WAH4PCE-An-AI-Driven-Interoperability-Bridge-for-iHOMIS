@@ -101,6 +101,21 @@ export default function ProvidersPage() {
     catch (err) { setError(err instanceof Error ? err.message : 'Action failed'); }
   };
 
+  const handleToggleStatus = async () => {
+    if (!editing) return;
+    const nextActive = !editing.isActive;
+    setFormError(null);
+    setSaving(true);
+    try {
+      await apiJson(`/api/providers/${editing.id}/status`, { method: 'POST', body: JSON.stringify({ active: nextActive }) });
+      setEditing({ ...editing, isActive: nextActive });
+      setNotice(`${nextActive ? 'Enabled' : 'Disabled'} "${editing.name}".`);
+      await reload();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Status update failed');
+    } finally { setSaving(false); }
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return providers.filter(p =>
@@ -159,7 +174,6 @@ export default function ProvidersPage() {
                     <td className="px-4 py-3"><span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-semibold ${p.isActive ? 'bg-success-bg text-success-fg' : 'bg-pending-bg text-pending-fg'}`}>{p.isActive ? 'Active' : 'Inactive'}</span></td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
-                        <button type="button" onClick={() => runAction(() => apiJson(`/api/providers/${p.id}/status`, { method: 'POST', body: JSON.stringify({ active: !p.isActive }) }))} className="ipaas-btn ipaas-btn-secondary text-[14px]">{p.isActive ? 'Disable' : 'Enable'}</button>
                         <button type="button" onClick={() => openModal(p)} className="ipaas-btn ipaas-btn-secondary text-[14px]">Edit</button>
                         <button type="button" onClick={() => window.confirm(`Delete provider "${p.name}"?`) && runAction(() => apiJson(`/api/providers/${p.id}`, { method: 'DELETE' }), `Deleted "${p.name}".`)} className="ipaas-btn ipaas-btn-danger-quiet text-[14px]">Delete</button>
                       </div>
@@ -194,9 +208,18 @@ export default function ProvidersPage() {
                 <label htmlFor="p-prac" className="mb-1 block text-[16px] font-semibold text-ink">Practitioners <span className="text-[14px] font-normal text-ink-2">(1 per line: code | Name | active)</span></label>
                 <textarea id="p-prac" rows={3} className="ipaas-input font-mono text-[14px]" value={form.practitionersText} onChange={e => setForm({ ...form, practitionersText: e.target.value })} placeholder="MD-101 | Dr. Maria Santos | active" />
               </div>
-              <div className="flex justify-end gap-3 border-t border-line-soft pt-4">
-                <button type="button" onClick={() => setEditing(undefined)} className="ipaas-btn ipaas-btn-secondary">Cancel</button>
-                <button type="submit" disabled={saving} className="ipaas-btn ipaas-btn-primary">{saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Provider'}</button>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+                <div>
+                  {editing && (
+                    <button type="button" disabled={saving} onClick={handleToggleStatus} className="ipaas-btn ipaas-btn-secondary">
+                      {editing.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-3">
+                  <button type="button" onClick={() => setEditing(undefined)} className="ipaas-btn ipaas-btn-secondary">Cancel</button>
+                  <button type="submit" disabled={saving} className="ipaas-btn ipaas-btn-primary">{saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Provider'}</button>
+                </div>
               </div>
             </form>
           </div>

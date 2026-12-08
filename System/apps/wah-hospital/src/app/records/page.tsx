@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import ConsentFormModal from '@/components/ConsentFormModal';
 import StatusBadge from '@/components/StatusBadge';
+import RecordFilters, { filterRecords, type RecordFilter } from '@/components/RecordFilters';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -130,6 +131,8 @@ function rebuildBundle(bundle: Record<string, unknown>, edits: Record<string, st
 export default function RecordsPage() {
   const [records, setRecords] = useState<WAHRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<RecordFilter>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'summary' | 'json'>('summary');
   const [editId, setEditId] = useState<string | null>(null);
@@ -202,6 +205,8 @@ export default function RecordsPage() {
     finally { setDeleting(false); setDeleteModal(null); }
   };
 
+  const visibleRecords = filterRecords(records, query, filter);
+
   return (
     <>
         <div className="mb-5">
@@ -214,8 +219,16 @@ export default function RecordsPage() {
         ) : records.length === 0 ? (
           <div className="wah-card p-10 text-center"><p className="text-sm font-medium" style={{ color: 'var(--color-text-secondary)' }}>No records yet.</p></div>
         ) : (
-          <div className="space-y-3" style={{ maxHeight: 'calc(100vh - 180px)', overflowY: 'auto', paddingRight: '4px' }}>
-            {records.map(rec => {
+          <>
+          <RecordFilters query={query} onQueryChange={setQuery} filter={filter} onFilterChange={setFilter} shown={visibleRecords.length} total={records.length} />
+          {visibleRecords.length === 0 && (
+            <div className="wah-card p-6 text-center">
+              <p className="mb-3 text-[16px] text-text-secondary">No records match your search or filter.</p>
+              <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="wah-btn wah-btn-secondary">Clear search and filter</button>
+            </div>
+          )}
+          <div className="space-y-3">
+            {visibleRecords.map(rec => {
               const isExpanded = expandedId === rec.id;
               const isEditing = editId === rec.id;
               const fieldsList = isExpanded ? extractFlat(rec.fhir_bundle) : [];
@@ -341,6 +354,7 @@ export default function RecordsPage() {
               );
             })}
           </div>
+          </>
         )}
 
         {deleteModal && (

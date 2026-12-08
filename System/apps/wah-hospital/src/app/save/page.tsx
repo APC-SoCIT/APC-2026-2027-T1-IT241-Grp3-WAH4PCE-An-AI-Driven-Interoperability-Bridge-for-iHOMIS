@@ -1,7 +1,11 @@
 'use client';
 import { useState } from 'react';
 import ConsentFormModal from '@/components/ConsentFormModal';
-import Field, { SectionStatus, countFilled } from '@/components/FormField';
+import Field, { SelectField, SectionStatus, countFilled } from '@/components/FormField';
+import PageHeader from '@/components/PageHeader';
+import SectionCard from '@/components/SectionCard';
+import ConsentSection from '@/components/ConsentSection';
+import FormActions from '@/components/FormActions';
 import { generateWahSample } from '@/lib/sampleData';
 
 async function safeFetch(url: string, opts?: RequestInit) {
@@ -35,6 +39,7 @@ export default function SaveFHIRRecordPage() {
   const [showConsent, setShowConsent] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [consentError, setConsentError] = useState('');
 
   const update = (f: keyof FormState, v: string) => {
     setForm(p => ({ ...p, [f]: v }));
@@ -48,6 +53,18 @@ export default function SaveFHIRRecordPage() {
     // A new synthetic patient (name, PhilHealth no., vitals, diagnosis...) on every click.
     setForm(p => ({ ...p, ...generateWahSample() }));
     setErrors({});
+  };
+  const changeConsent = (checked: boolean) => {
+    setConsentSigned(checked);
+    if (checked) setConsentError('');
+  };
+  const clearForm = () => {
+    const dirty = consentSigned || JSON.stringify(form) !== JSON.stringify(EMPTY_FORM);
+    if (dirty && !window.confirm('Clear everything you have entered?')) return;
+    setForm(EMPTY_FORM);
+    setErrors({});
+    setConsentError('');
+    setConsentSigned(false);
   };
 
   const buildFHIRBundle = () => {
@@ -156,12 +173,10 @@ export default function SaveFHIRRecordPage() {
     if (!form.family.trim()) nextErrors.family = 'Family name is required.';
     if (!form.philhealthNo.trim()) nextErrors.philhealthNo = 'PhilHealth ID is required.';
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      showToast('error', 'Please complete the highlighted required fields. Other sections are optional.');
-      return;
-    }
-    if (!consentSigned) {
-      showToast('error', 'Patient must consent to Data Privacy to proceed.');
+    setConsentError(consentSigned ? '' : 'Tick this box to confirm the patient has agreed.');
+    if (Object.keys(nextErrors).length > 0 || !consentSigned) {
+      // Wait for the error states to render, then go to the first one.
+      setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
       return;
     }
     setSaving(true);
@@ -179,7 +194,7 @@ export default function SaveFHIRRecordPage() {
         }),
       });
       if (data.success) {
-        showToast('success', 'FHIR record saved. Go to Records & Send to transmit.');
+        showToast('success', 'Patient record saved. You can find it in Records.');
         setForm(EMPTY_FORM);
         setErrors({});
         setConsentSigned(false);
@@ -188,144 +203,59 @@ export default function SaveFHIRRecordPage() {
     finally { setSaving(false); }
   };
 
+  const problems = Object.values(errors).filter(Boolean).length + (consentError ? 1 : 0);
+
   return (
     <>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold">New FHIR Patient Record</h1>
-            <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Create a PH Core FHIR R4 Bundle. Send to DOH later from Records tab.</p>
+      <PageHeader title="New Patient Record" subtitle="Fill in the patient's details. Only names, PhilHealth ID and consent are required." />
+      <div className="max-w-4xl space-y-4">
+        <SectionCard title="Patient Information" actions={<SectionStatus filled={countFilled(form, PATIENT_KEYS)} total={PATIENT_KEYS.length} />}>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Given Name" {...fp('given')} required placeholder="Maria" />
+            <Field label="Middle Name" {...fp('middle')} placeholder="Santos" />
+            <Field label="Family Name" {...fp('family')} required placeholder="Dela Cruz" />
+            <Field label="Birth Date" {...fp('birthDate')} type="date" />
+            <SelectField label="Gender" value={form.gender} onChange={v => update('gender', v)} options={[['male', 'Male'], ['female', 'Female']]} />
+            <Field label="PhilHealth ID" {...fp('philhealthNo')} required placeholder="0102-0304-0506" />
+            <Field label="Phone" {...fp('phone')} placeholder="09XX-XXX-XXXX" />
+            <Field label="Address" {...fp('addressLine')} placeholder="123 Rizal St" />
+            <Field label="City" {...fp('city')} placeholder="Makati City" />
           </div>
-          <button onClick={autoFill} className="wah-btn wah-btn-secondary text-xs">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-            Auto-fill Sample
-          </button>
-        </div>
-        <div className="max-w-4xl space-y-4">
-          <div className="wah-card p-5">
-            <h2 className="wah-section-title flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              Patient Resource
-              <SectionStatus filled={countFilled(form, PATIENT_KEYS)} total={PATIENT_KEYS.length} />
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <Field label="Given Name" {...fp('given')} required placeholder="Maria" />
-              <Field label="Middle Name" {...fp('middle')} placeholder="Santos" />
-              <Field label="Family Name" {...fp('family')} required placeholder="Dela Cruz" />
-              <Field label="Birth Date" {...fp('birthDate')} type="date" />
-              <div><label className="wah-label">Gender</label><select className="wah-input" value={form.gender} onChange={e => update('gender', e.target.value)}><option value="male">Male</option><option value="female">Female</option></select></div>
-              <Field label="PhilHealth ID" {...fp('philhealthNo')} required placeholder="0102-0304-0506" />
-              <Field label="Phone" {...fp('phone')} placeholder="09XX-XXX-XXXX" />
-              <Field label="Address" {...fp('addressLine')} placeholder="123 Rizal St" />
-              <Field label="City" {...fp('city')} placeholder="Makati City" />
-            </div>
+        </SectionCard>
+        <SectionCard title="Visit / Encounter" actions={<SectionStatus optional filled={countFilled(form, ENCOUNTER_KEYS)} total={ENCOUNTER_KEYS.length} />}>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <SelectField label="Visit Type" value={form.encClass} onChange={v => update('encClass', v)} options={[['AMB', 'Outpatient'], ['IMP', 'Inpatient'], ['EMER', 'Emergency']]} />
+            <SelectField label="Priority" value={form.encPriority} onChange={v => update('encPriority', v)} options={[['routine', 'Routine'], ['urgent', 'Urgent'], ['emergency', 'Emergency']]} />
+            <Field label="Facility" {...fp('facilityName')} placeholder="WAH General Clinic" />
+            <Field label="Attending Physician" {...fp('physicianName')} placeholder="Dr. Ana Reyes" />
+            <Field label="Reason for Visit" {...fp('reasonText')} placeholder="Specialist consult" />
           </div>
-          <div className="wah-card p-5">
-            <h2 className="wah-section-title flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              Encounter
-              <SectionStatus optional filled={countFilled(form, ENCOUNTER_KEYS)} total={ENCOUNTER_KEYS.length} />
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div><label className="wah-label">Class</label><select className="wah-input" value={form.encClass} onChange={e => update('encClass', e.target.value)}><option value="AMB">Ambulatory</option><option value="IMP">Inpatient</option><option value="EMER">Emergency</option></select></div>
-              <div><label className="wah-label">Priority</label><select className="wah-input" value={form.encPriority} onChange={e => update('encPriority', e.target.value)}><option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option></select></div>
-              <Field label="Facility" {...fp('facilityName')} placeholder="WAH General Clinic" />
-              <Field label="Physician" {...fp('physicianName')} placeholder="Dr. Ana Reyes" />
-              <Field label="Reason" {...fp('reasonText')} placeholder="Specialist consult" />
-            </div>
+        </SectionCard>
+        <SectionCard title="Vital Signs" actions={<SectionStatus optional filled={countFilled(form, VITAL_KEYS)} total={VITAL_KEYS.length} />}>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Field label="Systolic BP (mmHg)" {...fp('bpSys')} type="number" placeholder="120" />
+            <Field label="Diastolic BP (mmHg)" {...fp('bpDia')} type="number" placeholder="80" />
+            <Field label="Heart Rate (bpm)" {...fp('hr')} type="number" placeholder="72" />
+            <Field label="Temperature (°C)" {...fp('temp')} type="number" placeholder="36.5" />
+            <Field label="Breaths per Minute" {...fp('rr')} type="number" placeholder="18" />
+            <Field label="Oxygen Level (SpO2 %)" {...fp('spo2')} type="number" placeholder="98" />
+            <Field label="Weight (kg)" {...fp('weight')} type="number" placeholder="65" />
+            <Field label="Height (cm)" {...fp('height')} type="number" placeholder="165" />
           </div>
-          <div className="wah-card p-5">
-            <h2 className="wah-section-title flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              Observations (Vitals)
-              <SectionStatus optional filled={countFilled(form, VITAL_KEYS)} total={VITAL_KEYS.length} />
-            </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Field label="BP Systolic (mmHg)" {...fp('bpSys')} type="number" placeholder="120" />
-              <Field label="BP Diastolic (mmHg)" {...fp('bpDia')} type="number" placeholder="80" />
-              <Field label="Heart Rate (bpm)" {...fp('hr')} type="number" placeholder="72" />
-              <Field label="Temperature (°C)" {...fp('temp')} type="number" placeholder="36.5" />
-              <Field label="Respiratory Rate" {...fp('rr')} type="number" placeholder="18" />
-              <Field label="SpO2 (%)" {...fp('spo2')} type="number" placeholder="98" />
-              <Field label="Weight (kg)" {...fp('weight')} type="number" placeholder="65" />
-              <Field label="Height (cm)" {...fp('height')} type="number" placeholder="165" />
-            </div>
+        </SectionCard>
+        <SectionCard title="Diagnosis" actions={<SectionStatus optional filled={countFilled(form, CONDITION_KEYS)} total={CONDITION_KEYS.length} />}>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field label="Chief Complaint" {...fp('chiefComplaint')} placeholder="Persistent cough" />
+            <Field label="Diagnosis" {...fp('diagDisplay')} placeholder="Pneumonia, unspecified" />
+            <Field label="Diagnosis Code (ICD-10)" {...fp('diagCode')} placeholder="J18.9" />
+            <SelectField label="Condition Status" value={form.diagClinical} onChange={v => update('diagClinical', v)} options={[['active', 'Active'], ['resolved', 'Resolved']]} />
           </div>
-          <div className="wah-card p-5">
-            <h2 className="wah-section-title flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
-              Condition
-              <SectionStatus optional filled={countFilled(form, CONDITION_KEYS)} total={CONDITION_KEYS.length} />
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Field label="ICD-10 Code" {...fp('diagCode')} placeholder="J18.9" />
-              <Field label="Display" {...fp('diagDisplay')} placeholder="Pneumonia, unspecified" />
-              <Field label="Chief Complaint" {...fp('chiefComplaint')} placeholder="Persistent cough" />
-              <div><label className="wah-label">Clinical Status</label><select className="wah-input" value={form.diagClinical} onChange={e => update('diagClinical', e.target.value)}><option value="active">Active</option><option value="resolved">Resolved</option></select></div>
-            </div>
-          </div>
-          {/* Data Privacy Consent */}
-          <div className="wah-card p-5">
-            <h2 className="wah-section-title flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-              Data Privacy & Consent
-            </h2>
-            <div className="consent-section">
-              <div className="flex items-start gap-3 mb-3">
-                <label className="consent-checkbox-wrapper">
-                  <input
-                    type="checkbox"
-                    checked={consentSigned}
-                    onChange={e => setConsentSigned(e.target.checked)}
-                    className="consent-checkbox"
-                  />
-                  <span className="consent-checkmark" />
-                </label>
-                <div className="flex-1">
-                  <p className="text-xs font-medium" style={{ color: 'var(--color-text-primary)' }}>
-                    Patient has read and agreed to the Data Privacy Consent Form
-                  </p>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                    Required under Republic Act 10173 (Data Privacy Act of 2012). Records without consent will be quarantined.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowConsent(true)}
-                className="consent-view-link"
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="16" y1="17" x2="8" y2="17" />
-                </svg>
-                View Patient Consent Form
-              </button>
-              {!consentSigned && (
-                <div className="consent-warning mt-3">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#92400e" strokeWidth="2">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                    <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                  </svg>
-                  <span className="text-xs">Without consent, this record will be quarantined when sent to DOH/iPaaS.</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button onClick={handleSave} disabled={saving} className="wah-btn wah-btn-primary px-6 py-2.5">
-              {saving ? (
-                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</>
-              ) : (
-                <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save FHIR Record</>
-              )}
-            </button>
-          </div>
-        </div>
-        {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
-        <ConsentFormModal open={showConsent} onClose={() => setShowConsent(false)} />
+        </SectionCard>
+        <ConsentSection checked={consentSigned} onChange={changeConsent} onViewForm={() => setShowConsent(true)} recipient="DOH" error={consentError} />
+        <FormActions saving={saving} onSave={handleSave} onSample={() => { autoFill(); setConsentError(''); }} onClear={clearForm} problems={problems} />
+      </div>
+      {toast && <div role="status" className={`toast toast-${toast.type}`}>{toast.msg}</div>}
+      <ConsentFormModal open={showConsent} onClose={() => setShowConsent(false)} />
     </>
   );
 }

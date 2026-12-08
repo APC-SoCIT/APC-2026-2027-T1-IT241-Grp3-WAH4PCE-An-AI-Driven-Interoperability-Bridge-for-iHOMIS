@@ -1,5 +1,26 @@
 'use client';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
+
+/** Inline error: icon + text, so colour is never the only signal. */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-1 flex items-start gap-1.5 text-[14px] font-medium text-error">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 shrink-0">
+        <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      {children}
+    </p>
+  );
+}
+
+function FieldLabel({ htmlFor, label, required }: { htmlFor: string; label: string; required?: boolean }) {
+  return (
+    <label htmlFor={htmlFor} className="wah-label">
+      {label}
+      {required && <span className="ml-1.5 text-[14px] font-normal text-text-secondary">required</span>}
+    </label>
+  );
+}
 
 /**
  * Controlled text/number/date input used by the save form.
@@ -24,10 +45,8 @@ export default function FormField({
   const id = useId();
   const errorId = `${id}-error`;
   return (
-    <div>
-      <label htmlFor={id} className="wah-label">
-        {label}{required && <span style={{ color: 'var(--color-error)' }}> *</span>}
-      </label>
+    <div className="min-w-0">
+      <FieldLabel htmlFor={id} label={label} required={required} />
       <input
         id={id}
         type={type}
@@ -35,15 +54,31 @@ export default function FormField({
         value={value ?? ''}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        style={error ? { borderColor: 'var(--color-error)' } : undefined}
       />
-      {error && (
-        <p id={errorId} role="alert" className="text-xs mt-1" style={{ color: 'var(--color-error)' }}>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
+    </div>
+  );
+}
+
+/** Dropdown with a linked, visible label. */
+export function SelectField({ label, value, onChange, required = false, options }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  /** [stored value, displayed text] pairs */
+  options: ReadonlyArray<readonly [string, string]>;
+}) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <FieldLabel htmlFor={id} label={label} required={required} />
+      <select id={id} className="wah-input" value={value} onChange={e => onChange(e.target.value)} aria-required={required || undefined}>
+        {options.map(([optionValue, text]) => <option key={optionValue} value={optionValue}>{text}</option>)}
+      </select>
     </div>
   );
 }
@@ -51,7 +86,7 @@ export default function FormField({
 /** Non-blocking completeness hint shown in a section heading, e.g. "Optional · 3 of 8 filled". */
 export function SectionStatus({ filled, total, optional = false }: { filled: number; total: number; optional?: boolean }) {
   return (
-    <span className="ml-auto text-xs font-normal" style={{ color: 'var(--color-text-muted)' }}>
+    <span className="text-[14px] text-text-secondary">
       {optional ? 'Optional · ' : ''}{filled} of {total} filled
     </span>
   );

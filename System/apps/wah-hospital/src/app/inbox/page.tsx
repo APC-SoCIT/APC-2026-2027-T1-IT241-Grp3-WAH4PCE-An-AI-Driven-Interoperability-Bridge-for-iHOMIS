@@ -169,8 +169,8 @@ export default function InboxPage() {
                       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>From: iHOMIS (DOH) · {new Date(rec.created_at).toLocaleString()}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: 'rgba(139,92,246,0.08)', color: '#8b5cf6' }}>FHIR R4</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: 'rgba(5,150,105,0.08)', color: 'var(--color-success)' }}>Received</span>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(139,92,246,0.08)', color: '#6d28d9' }}>FHIR R4</span>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(5,150,105,0.08)', color: 'var(--color-success)' }}>Received</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs mb-2">
@@ -202,7 +202,7 @@ export default function InboxPage() {
                       <div className="flex gap-1 mb-3 flex-wrap">
                         {(['summary', 'transformed', 'raw', 'compare'] as const).map(mode => (
                           <button key={mode} onClick={() => setViewMode(mode)}
-                            className="text-xs px-3 py-1.5 rounded font-medium transition-all"
+                            className="text-xs px-3 py-1.5 rounded-lg font-medium transition-all"
                             style={{
                               background: viewMode === mode ? 'var(--color-accent-bright)' : 'var(--color-bg-primary)',
                               color: viewMode === mode ? '#fff' : 'var(--color-text-secondary)',
@@ -215,7 +215,7 @@ export default function InboxPage() {
 
                       {viewMode === 'summary' ? (
                         <div className="rounded overflow-hidden" style={{ border: '1px solid var(--color-border)' }}>
-                          <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
+                          <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
                             Received Data Fields — Present vs Missing
                           </div>
                           <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -224,29 +224,29 @@ export default function InboxPage() {
                                 <span style={{ color: 'var(--color-text-secondary)' }}>{key}</span>
                                 {val ? (
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#059669' }} />
+                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} />
                                     {val}
                                   </span>
                                 ) : (
                                   <span className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#d97706' }} />
+                                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} />
                                     Not provided
                                   </span>
                                 )}
                               </div>
                             ))}
                           </div>
-                          <div className="px-3 py-2 text-[11px] flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
-                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#059669' }} /> Present: {Object.values(fields).filter(Boolean).length}</span>
-                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#d97706' }} /> Missing: {Object.values(fields).filter(v => !v).length}</span>
+                          <div className="px-3 py-2 text-xs flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
+                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} /> Present: {Object.values(fields).filter(Boolean).length}</span>
+                            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} /> Missing: {Object.values(fields).filter(v => !v).length}</span>
                           </div>
                         </div>
                       ) : viewMode === 'compare' ? (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                           <div>
                             <div className="flex items-center gap-1.5 mb-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: '#d97706' }} />
-                              <span className="text-[11px] font-semibold uppercase tracking-wide">Original — iHOMIS Source Data</span>
+                              <div className="w-2 h-2 rounded-full" style={{ background: '#92400e' }} />
+                              <span className="text-xs font-semibold uppercase tracking-wide">Original — iHOMIS Source Data</span>
                             </div>
                             <pre className="p-3 rounded text-xs overflow-auto whitespace-pre-wrap" style={{ background: 'var(--color-bg-primary)', border: '1px solid var(--color-border)', maxHeight: '500px' }}>
                               {rec.raw_source_payload ? JSON.stringify(rec.raw_source_payload, null, 2) : 'Original payload not available'}
@@ -254,8 +254,8 @@ export default function InboxPage() {
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5 mb-2">
-                              <div className="w-2 h-2 rounded-full" style={{ background: '#059669' }} />
-                              <span className="text-[11px] font-semibold uppercase tracking-wide">Transformed — FHIR R4 Bundle</span>
+                              <div className="w-2 h-2 rounded-full" style={{ background: '#166534' }} />
+                              <span className="text-xs font-semibold uppercase tracking-wide">Transformed — FHIR R4 Bundle</span>
                             </div>
                             <pre className="p-3 rounded text-xs overflow-auto whitespace-pre-wrap" style={{ background: 'var(--color-bg-primary)', border: '1px solid var(--color-border)', maxHeight: '500px' }}>
                               {JSON.stringify(rec.fhir_bundle, null, 2)}
@@ -285,7 +285,7 @@ export default function InboxPage() {
             <div className="rounded-lg p-6 w-full max-w-sm shadow-xl" style={{ background: 'var(--color-bg-secondary)' }}>
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(220,38,38,0.1)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                 </div>
                 <div>
                   <p className="font-semibold text-sm">Delete Record</p>
@@ -298,7 +298,7 @@ export default function InboxPage() {
               <div className="flex gap-2 justify-end">
                 <button onClick={() => setDeleteModal(null)} className="wah-btn wah-btn-secondary text-xs px-4 py-2">Cancel</button>
                 <button onClick={handleDelete} disabled={deleting}
-                  className="text-xs px-4 py-2 rounded font-medium text-white" style={{ background: '#dc2626' }}>
+                  className="text-xs px-4 py-2 rounded-lg font-medium text-white" style={{ background: '#b91c1c' }}>
                   {deleting ? 'Deleting...' : 'Delete'}
                 </button>
               </div>

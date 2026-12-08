@@ -33,17 +33,17 @@ export default function Dashboard() {
 
         {/* System Info */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="portal-card p-5" style={{ borderLeft: '3px solid #60a5fa' }}>
+          <div className="portal-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>System</p>
             <p className="text-base font-bold mt-1">iHOMIS</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Code: IHOMIS-001</p>
           </div>
-          <div className="portal-card p-5" style={{ borderLeft: '3px solid #60a5fa' }}>
+          <div className="portal-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Data Format</p>
             <p className="text-base font-bold mt-1">HL7 v2.x</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Pipe-delimited message segments (MSH, PID, PV1, OBX, DG1)</p>
           </div>
-          <div className="portal-card p-5" style={{ borderLeft: '3px solid var(--color-teal)' }}>
+          <div className="portal-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Exchange Target</p>
             <p className="text-base font-bold mt-1">WAH Hospital</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>FHIR R4 | via ADAPT iPaaS</p>
@@ -58,7 +58,7 @@ export default function Dashboard() {
             { label: 'Received', value: stats.received, color: 'var(--color-info)' },
             { label: 'Pending', value: stats.pending, color: 'var(--color-warning)' },
           ].map(m => (
-            <div key={m.label} className="portal-card p-5" style={{ borderLeft: `3px solid ${m.color}` }}>
+            <div key={m.label} className="portal-card p-5">
               <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>{m.label}</p>
               <p className="text-2xl font-bold mt-1" style={{ color: m.color }}>{m.value}</p>
             </div>

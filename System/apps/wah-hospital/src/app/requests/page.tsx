@@ -182,9 +182,9 @@ export default function RequestsPage() {
                       <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>{new Date(req.created_at).toLocaleString()}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ 
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ 
                         background: isPending ? 'rgba(245,158,11,0.1)' : req.status === 'APPROVED' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', 
-                        color: isPending ? '#fbbf24' : req.status === 'APPROVED' ? '#34d399' : '#f87171' 
+                        color: isPending ? '#92400e' : req.status === 'APPROVED' ? '#166534' : '#991b1b' 
                       }}>
                         {req.status}
                       </span>

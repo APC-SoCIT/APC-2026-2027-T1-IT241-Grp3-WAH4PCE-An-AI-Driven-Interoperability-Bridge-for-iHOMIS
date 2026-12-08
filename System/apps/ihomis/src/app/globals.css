@@ -1,443 +1,257 @@
 @import "tailwindcss";
 
-@theme {
-  --color-bg-primary: #f5f6f8;
+/* ──────────────────────────────────────────────────────────────
+   iHOMIS (blue brand)
+   Shares the ADAPT iPaaS design tokens (adapt-ipaas/src/app/globals.css);
+   only the brand color and sidebar differ.
+   Accessibility floor: body 16px, nothing under 14px, tap targets
+   44px+, WCAG 2.2 AA contrast, visible focus on every control.
+   ────────────────────────────────────────────────────────────── */
+/* static: several tokens are only referenced from inline styles, so always emit them */
+@theme static {
+  /* Surfaces */
+  --color-bg-primary: #f7f7f8;
   --color-bg-secondary: #ffffff;
   --color-bg-card: #ffffff;
+  --color-bg-input: #ffffff;
+  --color-bg-disabled: #ecebf2;
   --color-bg-sidebar: #1b1b2f;
   --color-bg-sidebar-hover: #2a2a45;
-  --color-bg-input: #f5f6f8;
-  --color-bg-input-focus: #ffffff;
-  --color-border: #e2e4ea;
-  --color-border-focus: #2563eb;
-  --color-accent: #2563eb;
-  --color-accent-light: #60a5fa;
-  --color-accent-bright: #3b82f6;
-  --color-accent-glow: rgba(37, 99, 235, 0.1);
-  --color-teal: #0d9488;
-  --color-teal-glow: rgba(13, 148, 136, 0.1);
-  --color-text-primary: #1a1d21;
-  --color-text-secondary: #4b5563;
-  --color-text-muted: #6b7280;
-  --color-text-sidebar: #a5a5c0;
-  --color-success: #059669;
-  --color-warning: #d97706;
-  --color-error: #dc2626;
-  --color-info: #2563eb;
-  --font-sans: 'Inter', -apple-system, system-ui, sans-serif;
 
-  /* Format colors */
-  --color-hl7v2: #3b82f6;
-  --color-fhir-r4: #10b981;
-  --color-cda-r2: #f59e0b;
+  /* Text */
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #4b5563;
+  --color-text-sidebar: #c7c7dc;
+
+  /* Borders (inputs and buttons need 3:1 against white) */
+  --color-border: #e5e7eb;
+  --color-border-input: #6b7280;
+  --color-border-strong: #4b5563;
+  --color-border-focus: #2563eb;
+
+  /* Brand */
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-accent-light: #1d4ed8;
+  --color-accent-bright: #1d4ed8;
+  --color-accent-tint: #e8effd;
+  --color-focus: #2563eb;
+
+  /* Semantic: dark enough for AA text on white and on their soft tints */
+  --color-success: #166534;
+  --color-success-bg: #dcfce7;
+  --color-warning: #92400e;
+  --color-warning-bg: #fef3c7;
+  --color-error: #991b1b;
+  --color-error-bg: #fee2e2;
+  --color-info: #1e3a8a;
+  --color-info-bg: #dbeafe;
+
+  --color-teal: #0f766e;
+  --color-teal-hover: #115e59;
+  --color-teal-glow: #e6f4f2;
+
+  --font-sans: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Menlo", monospace;
+
+  /* 14px is the smallest text size */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+
+  --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.05);
 }
 
 @layer base {
+  html { font-size: 16px; }
   body {
     background: var(--color-bg-primary);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  /* One crisp, high-contrast focus ring everywhere */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* 44px minimum tap target for every control */
+  button, select, textarea, summary,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px; }
+  button { min-width: 44px; }
+
+  button, a, select, summary, [role="switch"], [role="tab"] { cursor: pointer; }
+  button:disabled, select:disabled { cursor: not-allowed; opacity: 0.6; }
+
+  ::placeholder { color: var(--color-border-input); opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-/* ========================================
-   Cards
-   ======================================== */
+/* ── Cards ───────────────────────────────────────────────── */
 .portal-card {
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
 }
 
-/* ========================================
-   Sidebar
-   ======================================== */
+/* ── Sidebar ─────────────────────────────────────────────── */
 .portal-sidebar-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 6px;
-  color: var(--color-text-sidebar);
-  font-size: 13px;
-  font-weight: 500;
-  transition: all 0.15s ease;
-  text-decoration: none;
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 8px 12px; border-radius: 8px;
+  color: var(--color-text-sidebar); font-size: 16px; font-weight: 500; line-height: 1.25;
+  text-decoration: none; transition: background-color 0.12s ease;
 }
-.portal-sidebar-link:hover {
-  background: var(--color-bg-sidebar-hover);
-  color: #ffffff;
-}
-.portal-sidebar-link.active {
-  background: rgba(37, 99, 235, 0.15);
-  color: #ffffff;
-}
+.portal-sidebar-link svg { flex-shrink: 0; }
+.portal-sidebar-link:hover { background: var(--color-bg-sidebar-hover); color: #fff; }
+.portal-sidebar-link.active { background: var(--color-accent); color: #fff; font-weight: 600; }
+/* #2563eb is too faint on the dark sidebar, so the ring is lighter there */
+.portal-sidebar-link:focus-visible { outline-color: #93c5fd; }
 
-/* ========================================
-   Form Inputs
-   ======================================== */
+/* ── Inputs ──────────────────────────────────────────────── */
 .portal-input {
-  width: 100%;
-  padding: 9px 13px;
-  border-radius: 6px;
-  font-size: 13px;
-  background: var(--color-bg-input);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-  outline: none;
-  transition: all 0.15s ease;
+  display: block; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px;
+  background: var(--color-bg-input); border: 1px solid var(--color-border-input);
+  color: var(--color-text-primary); font-size: 16px; line-height: 1.5;
 }
-.portal-input:focus {
-  border-color: var(--color-border-focus);
-  background: var(--color-bg-input-focus);
-  box-shadow: 0 0 0 3px var(--color-accent-glow);
-}
-.portal-input::placeholder {
-  color: var(--color-text-muted);
-}
+.portal-input:focus-visible { border-color: var(--color-border-focus); }
+.portal-input[aria-invalid="true"] { border: 1.5px solid var(--color-error); }
+.portal-input:disabled { background: var(--color-bg-disabled); color: var(--color-text-secondary); }
 
-/* ========================================
-   Buttons
-   ======================================== */
+/* ── Buttons ─────────────────────────────────────────────── */
 .portal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 8px 16px; border-radius: 8px;
+  border: 1px solid transparent; font-size: 16px; font-weight: 600; line-height: 1.25;
+  cursor: pointer; text-decoration: none; transition: background-color 0.12s ease;
 }
-.portal-btn-primary {
-  background: var(--color-accent);
-  color: #fff;
-}
-.portal-btn-primary:hover {
-  background: #1d4ed8;
-}
-.portal-btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.portal-btn-secondary {
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-primary);
-}
-.portal-btn-secondary:hover {
-  background: var(--color-bg-primary);
-}
-.portal-btn-teal {
-  background: #0d9488;
-  color: #fff;
-}
-.portal-btn-teal:hover {
-  background: #0f766e;
-}
-.portal-btn-danger {
-  background: rgba(220, 38, 38, 0.1);
-  border: 1px solid rgba(220, 38, 38, 0.2);
-  color: var(--color-error);
-}
-.portal-btn-danger:hover {
-  background: rgba(220, 38, 38, 0.15);
-  border-color: rgba(220, 38, 38, 0.3);
-}
+.portal-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.portal-btn-primary { background: var(--color-accent); color: #fff; }
+.portal-btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+.portal-btn-secondary { background: var(--color-bg-card); border-color: var(--color-border-strong); color: var(--color-text-primary); }
+.portal-btn-secondary:hover:not(:disabled) { background: #f3f4f6; }
+.portal-btn-teal { background: var(--color-teal); color: #fff; }
+.portal-btn-teal:hover:not(:disabled) { background: var(--color-teal-hover); }
+.portal-btn-danger { background: var(--color-bg-card); border-color: var(--color-error); color: var(--color-error); }
+.portal-btn-danger:hover:not(:disabled) { background: var(--color-error-bg); }
 
-/* ========================================
-   Labels & Section Titles
-   ======================================== */
+/* ── Labels & section titles ─────────────────────────────── */
 .portal-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  margin-bottom: 5px;
+  display: block; margin-bottom: 4px;
+  font-size: 16px; font-weight: 600; color: var(--color-text-primary);
 }
 .portal-section-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding-bottom: 8px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--color-border);
+  font-size: 16px; font-weight: 700; color: var(--color-text-primary);
+  padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--color-border);
 }
 
-/* ========================================
-   Format Badges
-   ======================================== */
-.format-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+/* ── Pills ───────────────────────────────────────────────── */
+.format-badge, .status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 10px; border-radius: 9999px;
+  font-size: 14px; font-weight: 600; line-height: 1.5; white-space: nowrap;
 }
-.format-badge-hl7v2 {
-  background: rgba(59, 130, 246, 0.1);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.2);
-}
-.format-badge-fhir {
-  background: rgba(16, 185, 129, 0.1);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-.format-badge-cda {
-  background: rgba(245, 158, 11, 0.1);
-  color: #d97706;
-  border: 1px solid rgba(245, 158, 11, 0.2);
-}
+.format-badge-hl7v2 { background: var(--color-info-bg); color: var(--color-info); }
+.format-badge-fhir { background: var(--color-success-bg); color: var(--color-success); }
+.format-badge-cda { background: var(--color-warning-bg); color: var(--color-warning); }
 
-/* ========================================
-   Status Badges
-   ======================================== */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-/* ========================================
-   Toast Notifications
-   ======================================== */
+/* ── Toast ───────────────────────────────────────────────── */
 .toast {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  padding: 12px 18px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  z-index: 9999;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  position: fixed; bottom: 24px; right: 24px; max-width: calc(100vw - 48px);
+  padding: 12px 16px; border-radius: 8px; z-index: 9999;
+  font-size: 16px; font-weight: 500;
+  background: var(--color-bg-card); border: 1px solid var(--color-border);
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.12);
 }
-.toast-success {
-  border-left: 4px solid var(--color-success);
-}
-.toast-error {
-  border-left: 4px solid var(--color-error);
-}
+.toast-success { background: var(--color-success-bg); border-color: var(--color-success); color: var(--color-success); }
+.toast-error { background: var(--color-error-bg); border-color: var(--color-error); color: var(--color-error); }
 
-@keyframes toastIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* ========================================
-   Login Page
-   ======================================== */
-.login-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-bg-primary);
-}
-.login-card {
-  width: 100%;
-  max-width: 440px;
-  padding: 36px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-}
-
-/* ========================================
-   Data Table
-   ======================================== */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-}
+/* ── Tables ──────────────────────────────────────────────── */
+.data-table { width: 100%; border-collapse: collapse; }
 .data-table th {
-  text-align: left;
-  padding: 10px 14px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--color-text-muted);
-  background: var(--color-bg-primary);
-  border-bottom: 1px solid var(--color-border);
+  padding: 12px; text-align: left; white-space: nowrap;
+  font-size: 14px; font-weight: 600; color: var(--color-text-secondary);
+  background: var(--color-bg-primary); border-bottom: 1px solid var(--color-border);
 }
 .data-table td {
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
+  padding: 12px; font-size: 14px; vertical-align: middle;
+  color: var(--color-text-primary); border-bottom: 1px solid var(--color-border);
 }
-.data-table tbody tr {
-  transition: background 0.15s ease;
-}
-.data-table tbody tr:hover {
-  background: var(--color-bg-primary);
-}
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: var(--color-accent-tint); }
 
-/* ========================================
-   Consent Form Styles
-   ======================================== */
+/* ── Consent form ────────────────────────────────────────── */
 .consent-section {
-  padding: 14px 18px;
-  border-radius: 8px;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  padding: 12px 16px; border-radius: 12px;
+  background: var(--color-bg-primary); border: 1px solid var(--color-border);
 }
+/* 44px tap area around a 22px box */
 .consent-checkbox-wrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  margin-top: 1px;
-  cursor: pointer;
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; flex-shrink: 0; cursor: pointer;
 }
-.consent-checkbox {
-  position: absolute;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  z-index: 1;
-}
+.consent-checkbox { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
 .consent-checkmark {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-input);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
+  width: 22px; height: 22px; border-radius: 4px;
+  border: 2px solid var(--color-border-input); background: #fff;
+  display: flex; align-items: center; justify-content: center;
 }
-.consent-checkbox:checked + .consent-checkmark {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
+.consent-checkbox:checked + .consent-checkmark { background: var(--color-accent); border-color: var(--color-accent); }
 .consent-checkbox:checked + .consent-checkmark::after {
-  content: '';
-  display: block;
-  width: 5px;
-  height: 9px;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  margin-top: -1px;
+  content: ''; display: block; width: 6px; height: 11px; margin-top: -2px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
+/* The real checkbox is transparent, so draw its focus ring on the visible box */
+.consent-checkbox:focus-visible + .consent-checkmark { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .consent-view-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-accent-bright);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: color 0.15s;
-  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0;
+  font-size: 14px; font-weight: 600; color: var(--color-accent);
+  background: none; border: none; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
 }
-.consent-view-link:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
+.consent-view-link:hover { color: var(--color-accent-hover); }
 .consent-warning {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 6px;
-  background: rgba(217, 119, 6, 0.08);
-  border: 1px solid rgba(217, 119, 6, 0.2);
-  color: var(--color-warning);
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px;
+  background: var(--color-warning-bg); border: 1px solid var(--color-warning); color: var(--color-warning);
 }
 
-/* ========================================
-   Animations
-   ======================================== */
-.animate-fade-in {
-  opacity: 1;
+/* ── Login & format picker ───────────────────────────────── */
+.login-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--color-bg-primary); }
+.login-card {
+  width: 100%; max-width: 440px; padding: 36px; border-radius: 12px;
+  background: var(--color-bg-card); border: 1px solid var(--color-border); box-shadow: var(--shadow-card);
 }
-
-/* ========================================
-   Scrollbar
-   ======================================== */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-/* ========================================
-   Format Selection Cards (Login)
-   ======================================== */
 .format-option {
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: center;
+  min-height: 44px; padding: 12px 16px; border-radius: 8px; text-align: center; cursor: pointer;
+  border: 1px solid var(--color-border-input); background: var(--color-bg-card);
 }
-.format-option:hover {
-  border-color: rgba(37, 99, 235, 0.3);
-}
-.format-option.selected {
-  border-color: var(--color-accent);
-  background: rgba(37, 99, 235, 0.05);
-}
+.format-option:hover { border-color: var(--color-accent); }
+.format-option.selected { border: 2px solid var(--color-accent); background: var(--color-accent-tint); }
 
-/* Tab buttons */
+/* ── Tabs ────────────────────────────────────────────────── */
 .tab-btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease;
+  min-height: 44px; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+  font-size: 16px; font-weight: 600;
+  border: 1px solid var(--color-border-input); background: var(--color-bg-card); color: var(--color-text-secondary);
 }
-.tab-btn:hover {
-  border-color: var(--color-text-muted);
-  color: var(--color-text-primary);
-}
-.tab-btn.active {
-  background: var(--color-bg-primary);
-  border-color: var(--color-border);
-  color: var(--color-text-primary);
-}
+.tab-btn:hover { color: var(--color-text-primary); }
+.tab-btn.active { background: var(--color-accent-tint); border-color: var(--color-accent); color: var(--color-accent-hover); }
+
+.animate-fade-in { opacity: 1; }
+
+/* ── Scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #6b7280; }

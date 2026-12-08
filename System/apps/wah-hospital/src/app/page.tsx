@@ -11,17 +11,17 @@ export default function WAHDashboard() {
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>Wireless Access for Health — PH Core HL7 FHIR R4 Compliant System</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="wah-card p-5" style={{ borderLeft: '3px solid var(--color-accent-bright)' }}>
+          <div className="wah-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>System</p>
             <p className="text-base font-semibold mt-1">WAH v1.0</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>PH Core HL7 FHIR R4</p>
           </div>
-          <div className="wah-card p-5" style={{ borderLeft: '3px solid var(--color-success)' }}>
+          <div className="wah-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Database</p>
             <p className="text-base font-semibold mt-1">MongoDB</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Dedicated WAH instance</p>
           </div>
-          <div className="wah-card p-5" style={{ borderLeft: '3px solid #8b5cf6' }}>
+          <div className="wah-card p-5">
             <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Exchange Format</p>
             <p className="text-base font-semibold mt-1">FHIR R4 Bundle</p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>Patient, Encounter, Observation, Condition</p>
@@ -41,7 +41,7 @@ export default function WAHDashboard() {
             </div>
             <div className="flex gap-3">
               <div className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(37,99,235,0.08)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="1.5"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="1.5"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
               </div>
               <div>
                 <h3 className="text-sm font-medium">2. Receive Data</h3>

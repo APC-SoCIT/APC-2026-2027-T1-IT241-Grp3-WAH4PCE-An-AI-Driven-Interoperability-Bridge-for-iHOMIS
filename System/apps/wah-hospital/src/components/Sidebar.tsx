@@ -14,7 +14,7 @@ const navItems = [
 export default function WAHSidebar() {
   const pathname = usePathname();
   return (
-    <aside className="w-[240px] min-h-screen flex flex-col" style={{ background: 'var(--color-bg-sidebar)' }}>
+    <aside className="w-[240px] shrink-0 min-h-screen flex flex-col" style={{ background: 'var(--color-bg-sidebar)' }}>
       <div className="px-5 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-md flex items-center justify-center" style={{ background: 'rgba(5,150,105,0.2)' }}>
@@ -22,12 +22,12 @@ export default function WAHSidebar() {
           </div>
           <div>
             <h1 className="text-sm font-semibold text-white leading-tight">WAH Hospital</h1>
-            <p className="text-[11px] leading-tight" style={{ color: 'var(--color-text-sidebar)' }}>FHIR R4 System</p>
+            <p className="text-xs leading-tight" style={{ color: 'var(--color-text-sidebar)' }}>FHIR R4 System</p>
           </div>
         </div>
       </div>
       <nav className="flex-1 p-3 flex flex-col gap-0.5">
-        <p className="text-[10px] font-semibold uppercase tracking-wider px-3 py-2" style={{ color: 'rgba(255,255,255,0.25)' }}>Menu</p>
+        <p className="text-xs font-semibold uppercase tracking-wider px-3 py-2" style={{ color: 'var(--color-text-sidebar)' }}>Menu</p>
         {navItems.map(item => {
           const isActive = pathname === item.href;
           return <Link key={item.href} href={item.href} className={`wah-sidebar-link ${isActive ? 'active' : ''}`}>{item.icon}<span>{item.label}</span></Link>;
@@ -36,7 +36,7 @@ export default function WAHSidebar() {
       <div className="px-5 py-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#10b981' }} />
-          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.3)' }}>iPaaS connected — :3000</span>
+          <span className="text-xs" style={{ color: 'var(--color-text-sidebar)' }}>iPaaS connected — :3000</span>
         </div>
       </div>
     </aside>

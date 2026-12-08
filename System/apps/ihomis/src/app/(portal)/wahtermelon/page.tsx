@@ -246,7 +246,7 @@ function WahtermelonWorkspace() {
           <div className="lg:col-span-5 portal-card p-4">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-bold">Select Patient Record</h2>
-              <a href="/save" className="text-xs font-medium" style={{ color: 'var(--color-accent)' }}>+ New Record</a>
+              <a href="/save" className="inline-flex min-h-[44px] items-center text-xs font-semibold underline underline-offset-4" style={{ color: 'var(--color-accent)' }}>+ New Record</a>
             </div>
             {records.length === 0 ? (
               <p className="text-xs py-6 text-center" style={{ color: 'var(--color-text-muted)' }}>

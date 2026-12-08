@@ -71,14 +71,14 @@ export default function InboxPage() {
         ) : (
           <div className="space-y-3" style={{ maxHeight: 'calc(100vh - 180px)', overflowY: 'auto', paddingRight: '4px' }}>
             {records.map(rec => (
-              <div key={rec.id} className="portal-card p-4" style={{ borderLeft: '3px solid var(--color-teal)' }}>
+              <div key={rec.id} className="portal-card p-4">
                 <div className="flex items-start justify-between mb-2">
                   <div>
                     <p className="text-sm font-semibold">{rec.patient_name}</p>
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.dob || 'N/A'} · {rec.sex} · PhilHealth: {rec.philhealth_no}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="status-badge" style={{ background: 'rgba(20,184,166,0.1)', color: '#2dd4bf' }}>RECEIVED</span>
+                    <span className="status-badge" style={{ background: 'rgba(20,184,166,0.1)', color: '#0f766e' }}>RECEIVED</span>
                     <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>from WAH</span>
                   </div>
                 </div>
@@ -99,7 +99,7 @@ export default function InboxPage() {
                   </button>
                   {rec.raw_source_payload && (
                     <button onClick={() => setViewRawId(viewRawId === rec.id ? null : rec.id)}
-                      className="text-xs font-medium flex items-center gap-1" style={{ color: '#fbbf24' }}>
+                      className="text-xs font-medium flex items-center gap-1 px-2 rounded-lg" style={{ color: '#92400e' }}>
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points={viewRawId === rec.id ? "6 9 12 15 18 9" : "9 18 15 12 9 6"}/></svg>
                       {viewRawId === rec.id ? 'Hide Source' : 'View Source Data'}
                     </button>
@@ -115,7 +115,7 @@ export default function InboxPage() {
                 )}
                 {viewRawId === rec.id && rec.raw_source_payload && (
                   <div className="mt-3">
-                    <p className="text-xs font-semibold mb-1" style={{ color: '#fbbf24' }}>Original Source (FHIR R4 from WAH):</p>
+                    <p className="text-xs font-semibold mb-1" style={{ color: '#92400e' }}>Original Source (FHIR R4 from WAH):</p>
                     <pre className="p-3 rounded-lg text-xs overflow-auto whitespace-pre-wrap" style={{ background: 'var(--color-bg-primary)', border: '1px solid rgba(245,158,11,0.2)', maxHeight: '300px' }}>
                       {JSON.stringify(rec.raw_source_payload, null, 2)}
                     </pre>

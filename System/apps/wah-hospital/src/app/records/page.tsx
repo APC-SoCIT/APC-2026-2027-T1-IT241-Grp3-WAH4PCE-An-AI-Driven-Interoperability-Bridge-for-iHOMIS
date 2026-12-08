@@ -229,15 +229,15 @@ export default function RecordsPage() {
                       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.birth_date || 'N/A'} · {rec.gender} · PhilHealth: {rec.philhealth_no}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {rec.source === 'RECEIVED' && <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: 'rgba(37,99,235,0.08)', color: '#2563eb' }}>From DOH</span>}
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: 'rgba(139,92,246,0.08)', color: '#8b5cf6' }}>FHIR R4</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{
+                      {rec.source === 'RECEIVED' && <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(37,99,235,0.08)', color: '#1d4ed8' }}>From DOH</span>}
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(139,92,246,0.08)', color: '#6d28d9' }}>FHIR R4</span>
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{
                         background: rec.status === 'SENT' ? 'rgba(5,150,105,0.08)' : 'rgba(217,119,6,0.08)',
                         color: rec.status === 'SENT' ? 'var(--color-success)' : 'var(--color-warning)',
                       }}>{rec.status}</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded" style={{
+                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{
                         background: rec.consent_signed ? 'rgba(5,150,105,0.08)' : 'rgba(220,38,38,0.08)',
-                        color: rec.consent_signed ? '#059669' : '#dc2626',
+                        color: rec.consent_signed ? '#166534' : '#b91c1c',
                       }}>
                         {rec.consent_signed ? '✓ Consent' : '⚠ No Consent'}
                       </span>
@@ -263,7 +263,7 @@ export default function RecordsPage() {
                     <div className="mt-3">
                       <div className="flex gap-1 mb-3">
                         {(['summary', 'json'] as const).map(mode => (
-                          <button key={mode} onClick={() => setViewMode(mode)} className="text-xs px-3 py-1.5 rounded font-medium transition-all" style={{
+                          <button key={mode} onClick={() => setViewMode(mode)} className="text-xs px-3 py-1.5 rounded-lg font-medium transition-all" style={{
                             background: viewMode === mode ? 'var(--color-accent-bright)' : 'var(--color-bg-primary)',
                             color: viewMode === mode ? '#fff' : 'var(--color-text-secondary)',
                             border: `1px solid ${viewMode === mode ? 'var(--color-accent-bright)' : 'var(--color-border)'}`,
@@ -273,14 +273,14 @@ export default function RecordsPage() {
 
                       {viewMode === 'summary' ? (
                         <div className="rounded overflow-hidden" style={{ border: '1px solid var(--color-border)' }}>
-                          <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide flex items-center justify-between" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
+                          <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide flex items-center justify-between" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
                             <span>Patient Data {isEditing ? '— Editing' : '— Present vs Missing'}</span>
                             {isEditing && (
                               <div className="flex gap-1.5">
-                                <button onClick={() => handleSaveEdit(rec)} disabled={saving} className="text-[11px] px-2.5 py-1 rounded font-medium text-white" style={{ background: '#059669' }}>
+                                <button onClick={() => handleSaveEdit(rec)} disabled={saving} className="text-xs px-2.5 py-1 rounded-lg font-medium text-white" style={{ background: '#166534' }}>
                                   {saving ? 'Saving...' : 'Save Changes'}
                                 </button>
-                                <button onClick={() => setEditId(null)} className="text-[11px] px-2.5 py-1 rounded font-medium" style={{ border: '1px solid var(--color-border)' }}>Cancel</button>
+                                <button onClick={() => setEditId(null)} className="text-xs px-2.5 py-1 rounded-lg font-medium" style={{ border: '1px solid var(--color-border-strong)' }}>Cancel</button>
                               </div>
                             )}
                           </div>
@@ -294,21 +294,21 @@ export default function RecordsPage() {
                                     <input type="text" value={editData[field.key] || ''}
                                       onChange={e => setEditData(prev => ({ ...prev, [field.key]: e.target.value }))}
                                       className="text-xs px-2 py-1 rounded text-right w-48 max-w-[60%]"
-                                      style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg-primary)', outline: 'none' }}
+                                      style={{ border: '1px solid var(--color-border-input)', background: 'var(--color-bg-input)' }}
                                     />
                                   ) : val ? (
-                                    <span className="flex items-center gap-1.5 font-medium"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#059669' }} />{val}</span>
+                                    <span className="flex items-center gap-1.5 font-medium"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} />{val}</span>
                                   ) : (
-                                    <span className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#d97706' }} />Not provided</span>
+                                    <span className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} />Not provided</span>
                                   )}
                                 </div>
                               );
                             })}
                           </div>
                           {!isEditing && (
-                            <div className="px-3 py-2 text-[11px] flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
-                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#059669' }} /> Present: {fieldsList.filter(f => f.value).length}</span>
-                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#d97706' }} /> Missing: {fieldsList.filter(f => !f.value).length}</span>
+                            <div className="px-3 py-2 text-xs flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
+                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} /> Present: {fieldsList.filter(f => f.value).length}</span>
+                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} /> Missing: {fieldsList.filter(f => !f.value).length}</span>
                             </div>
                           )}
 
@@ -316,25 +316,25 @@ export default function RecordsPage() {
                           <div className="px-3 py-2.5 flex items-center justify-between" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
                             <div className="flex items-center gap-2">
                               {isEditing ? (
-                                <label className="flex items-center gap-2 cursor-pointer">
+                                <label className="flex min-h-[44px] items-center gap-2 cursor-pointer">
                                   <input
                                     type="checkbox"
                                     checked={consentEdits[rec.id] ?? rec.consent_signed}
                                     onChange={e => setConsentEdits(prev => ({ ...prev, [rec.id]: e.target.checked }))}
                                     className="consent-checkbox-sm"
                                   />
-                                  <span className="text-[11px] font-medium">Data Privacy Consent</span>
+                                  <span className="text-xs font-medium">Data Privacy Consent</span>
                                 </label>
                               ) : (
-                                <span className="flex items-center gap-1.5 text-[11px] font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: rec.consent_signed ? '#059669' : '#dc2626' }} />
+                                <span className="flex items-center gap-1.5 text-xs font-medium">
+                                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: rec.consent_signed ? '#166534' : '#b91c1c' }} />
                                   Data Privacy Consent: {rec.consent_signed ? 'Signed' : 'Not Signed'}
                                 </span>
                               )}
                             </div>
                             <button
                               onClick={() => setShowConsent(true)}
-                              className="consent-view-link text-[11px]"
+                              className="consent-view-link text-xs"
                             >
                               View Consent Form
                             </button>
@@ -358,14 +358,14 @@ export default function RecordsPage() {
             <div className="rounded-lg p-6 w-full max-w-sm shadow-xl" style={{ background: 'var(--color-bg-secondary)' }}>
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(220,38,38,0.1)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
                 </div>
                 <div><p className="font-semibold text-sm">Delete Record</p><p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>This action cannot be undone.</p></div>
               </div>
               <p className="text-sm mb-5" style={{ color: 'var(--color-text-secondary)' }}>Permanently delete this FHIR record?</p>
               <div className="flex gap-2 justify-end">
                 <button onClick={() => setDeleteModal(null)} className="wah-btn wah-btn-secondary text-xs px-4 py-2">Cancel</button>
-                <button onClick={handleDelete} disabled={deleting} className="text-xs px-4 py-2 rounded font-medium text-white" style={{ background: '#dc2626' }}>{deleting ? 'Deleting...' : 'Delete'}</button>
+                <button onClick={handleDelete} disabled={deleting} className="text-xs px-4 py-2 rounded-lg font-medium text-white" style={{ background: '#b91c1c' }}>{deleting ? 'Deleting...' : 'Delete'}</button>
               </div>
             </div>
           </div>

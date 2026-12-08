@@ -16,9 +16,9 @@ export default function PortalSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-[250px] min-h-screen flex flex-col" style={{ background: 'var(--color-bg-sidebar)', borderRight: '1px solid var(--color-border)' }}>
+    <aside className="w-[250px] shrink-0 min-h-screen flex flex-col" style={{ background: 'var(--color-bg-sidebar)', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
       {/* Header */}
-      <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="px-5 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
         <div className="flex items-center gap-2.5 mb-2">
           <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.1)' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2">
@@ -27,7 +27,7 @@ export default function PortalSidebar() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-sm font-bold text-white leading-tight truncate">iHOMIS</h1>
-            <p className="text-[11px] leading-tight" style={{ color: 'var(--color-text-muted)' }}>
+            <p className="text-xs leading-tight" style={{ color: 'var(--color-text-sidebar)' }}>
               IHOMIS-001
             </p>
           </div>
@@ -37,7 +37,7 @@ export default function PortalSidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 p-3 flex flex-col gap-0.5">
-        <p className="text-[10px] font-semibold uppercase tracking-wider px-3 py-2" style={{ color: 'var(--color-text-muted)' }}>Menu</p>
+        <p className="text-xs font-semibold uppercase tracking-wider px-3 py-2" style={{ color: 'var(--color-text-sidebar)' }}>Menu</p>
         {navItems.map(item => {
           const isActive = pathname === item.href;
           return (
@@ -49,12 +49,12 @@ export default function PortalSidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="px-4 py-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="px-4 py-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#10b981' }} />
-          <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>iPaaS connected</span>
+          <span className="text-xs" style={{ color: 'var(--color-text-sidebar)' }}>iPaaS connected</span>
         </div>
-        <p className="text-[10px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-xs mt-1" style={{ color: 'var(--color-text-sidebar)' }}>
           Prototype — Testing AI Transformation
         </p>
       </div>

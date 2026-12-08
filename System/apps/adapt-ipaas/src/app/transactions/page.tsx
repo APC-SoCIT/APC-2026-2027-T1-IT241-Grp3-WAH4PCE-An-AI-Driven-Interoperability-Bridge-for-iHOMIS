@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
 import DropdownSelect, { type DropdownOption } from '@/components/DropdownSelect';
 import AiModeSwitch from '@/components/AiModeSwitch';
+import DatePicker from '@/components/DatePicker';
 import { TransactionCards, TransactionTable, useTxMappings, type Tx } from '@/components/TransactionViews';
 
 async function safeFetch(url: string) {
@@ -41,15 +42,29 @@ export default function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [engineFilter, setEngineFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(0);
   const limit = 15;
+  // Both values are YYYY-MM-DD, so string order is date order.
+  const invalidRange = Boolean(fromDate && toDate && fromDate > toDate);
 
   const buildQuery = () => {
     const params = new URLSearchParams({ limit: String(limit), offset: String(page * limit) });
     if (statusFilter) params.set('status', statusFilter);
     if (sourceFilter) params.set('source', sourceFilter);
     if (engineFilter) params.set('engine', engineFilter);
+    if (fromDate) params.set('from', fromDate);
+    if (toDate) params.set('to', toDate);
     return `/api/transactions?${params.toString()}`;
+  };
+
+  const countsUrl = (month: string) => {
+    const params = new URLSearchParams({ month });
+    if (statusFilter) params.set('status', statusFilter);
+    if (sourceFilter) params.set('source', sourceFilter);
+    if (engineFilter) params.set('engine', engineFilter);
+    return `/api/transactions/daily-counts?${params.toString()}`;
   };
 
   const loadTransactions = async () => {
@@ -59,6 +74,7 @@ export default function TransactionsPage() {
   };
 
   useEffect(() => {
+    if (invalidRange) return;
     let mounted = true;
     const url = buildQuery();
     const run = () => {
@@ -72,7 +88,7 @@ export default function TransactionsPage() {
     const i = setInterval(run, 15000);
     return () => { mounted = false; clearInterval(i); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, sourceFilter, engineFilter, page]);
+  }, [statusFilter, sourceFilter, engineFilter, fromDate, toDate, page]);
 
   const totalPages = Math.ceil(total / limit);
   const txMappings = useTxMappings(transactions);
@@ -83,11 +99,11 @@ export default function TransactionsPage() {
     <AppShell>
       <PageHeader
         title="Transactions"
-        subtitle={`Every record sent between iHOMIS and WAH · ${total} in total`}
+        subtitle={invalidRange ? 'Every record sent between iHOMIS and WAH' : `Every record sent between iHOMIS and WAH · ${total} in total`}
         actions={<AiModeSwitch />}
       />
 
-      <div className="relative z-20 mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div className="relative z-20 mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <DropdownSelect
           id="status-filter"
           label="Status"
@@ -109,13 +125,46 @@ export default function TransactionsPage() {
           options={ENGINE_OPTIONS}
           onChange={next => { setEngineFilter(next); setPage(0); }}
         />
-        <button type="button" onClick={() => { setLoading(true); loadTransactions(); }} className="ipaas-btn ipaas-btn-secondary sm:col-span-2 lg:col-span-1">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
-          Refresh
-        </button>
+        <DatePicker
+          id="from-date-filter"
+          label="From Date"
+          value={fromDate}
+          countsUrl={countsUrl}
+          invalid={invalidRange}
+          describedBy={invalidRange ? 'date-range-error' : undefined}
+          popoverClassName="left-0 sm:left-auto sm:right-0 lg:left-0 lg:right-auto"
+          onChange={next => { setFromDate(next); setPage(0); }}
+        />
+        <DatePicker
+          id="to-date-filter"
+          label="To Date"
+          value={toDate}
+          countsUrl={countsUrl}
+          invalid={invalidRange}
+          describedBy={invalidRange ? 'date-range-error' : undefined}
+          onChange={next => { setToDate(next); setPage(0); }}
+        />
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+          <button type="button" onClick={() => { setFromDate(''); setToDate(''); setPage(0); }} disabled={!fromDate && !toDate} className="ipaas-btn ipaas-btn-secondary flex-1">
+            Clear dates
+          </button>
+          <button type="button" onClick={() => { setLoading(true); loadTransactions(); }} disabled={invalidRange} className="ipaas-btn ipaas-btn-secondary flex-1">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+            Refresh
+          </button>
+        </div>
+        {invalidRange && (
+          <p id="date-range-error" role="alert" className="col-span-full text-[16px] font-medium text-danger-fg">
+            From Date is after To Date. Choose a From Date on or before the To Date.
+          </p>
+        )}
       </div>
 
-      {loading ? (
+      {invalidRange ? (
+        <div className="ipaas-card">
+          <EmptyState title="Check the date range" description="Fix the dates above to see transactions." />
+        </div>
+      ) : loading ? (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading transactions">
           {[1, 2, 3, 4].map(i => <div key={i} className="skeleton h-[96px] motion-safe:animate-pulse" />)}
         </div>
@@ -123,7 +172,7 @@ export default function TransactionsPage() {
         <div className="ipaas-card">
           <EmptyState
             title="No transactions match"
-            description={statusFilter || sourceFilter || engineFilter ? 'Try a different status, source, or engine.' : 'New transactions will appear here as soon as data is sent.'}
+            description={statusFilter || sourceFilter || engineFilter || fromDate || toDate ? 'Try a different status, source, engine, or date range.' : 'New transactions will appear here as soon as data is sent.'}
           />
         </div>
       ) : (
@@ -133,7 +182,7 @@ export default function TransactionsPage() {
         </>
       )}
 
-      {totalPages > 1 && (
+      {!invalidRange && totalPages > 1 && (
         <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[14px] text-ink-2">Showing {from} to {to} of {total} records</p>
           <div className="flex gap-2">

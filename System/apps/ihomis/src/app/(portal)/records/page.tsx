@@ -87,10 +87,10 @@ export default function RecordsPage() {
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.dob || 'N/A'} · {rec.sex} · PhilHealth: {rec.philhealth_no}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="status-badge" style={{ background: 'rgba(124,58,237,0.1)', color: '#a78bfa' }}>SAVED</span>
+                    <span className="status-badge" style={{ background: 'rgba(124,58,237,0.1)', color: '#6d28d9' }}>SAVED</span>
                     <span className="status-badge" style={{
                       background: rec.consent_signed ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                      color: rec.consent_signed ? '#34d399' : '#f87171',
+                      color: rec.consent_signed ? '#166534' : '#991b1b',
                     }}>
                       {rec.consent_signed ? 'Consent Signed' : 'Missing Consent'}
                     </span>
@@ -130,7 +130,7 @@ export default function RecordsPage() {
             <div className="rounded-xl p-6 w-full max-w-sm shadow-2xl" style={{ background: 'var(--color-bg-card)' }}>
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(239,68,68,0.1)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
                 </div>
                 <div>
                   <p className="font-bold text-sm">Delete Record</p>
@@ -139,7 +139,7 @@ export default function RecordsPage() {
               </div>
               <div className="flex gap-2 justify-end">
                 <button onClick={() => setDeleteModal(null)} className="portal-btn portal-btn-secondary text-xs px-4 py-2">Cancel</button>
-                <button onClick={handleDelete} disabled={deleting} className="text-xs px-4 py-2 rounded-lg font-medium text-white" style={{ background: '#ef4444' }}>
+                <button onClick={handleDelete} disabled={deleting} className="text-xs px-4 py-2 rounded-lg font-medium text-white" style={{ background: '#b91c1c' }}>
                   {deleting ? 'Deleting...' : 'Delete'}
                 </button>
               </div>

@@ -15,7 +15,7 @@ export default function ConsentFormModal({ open, onClose }: ConsentFormModalProp
         <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(37,99,235,0.1)' }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="2">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
             </div>
@@ -24,7 +24,7 @@ export default function ConsentFormModal({ open, onClose }: ConsentFormModalProp
               <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Republic Act 10173 — Data Privacy Act of 2012</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-md flex items-center justify-center hover:bg-gray-100 transition-colors" aria-label="Close">
+          <button onClick={onClose} className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors" aria-label="Close">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -34,7 +34,7 @@ export default function ConsentFormModal({ open, onClose }: ConsentFormModalProp
         {/* Body — scrollable */}
         <div className="px-6 py-5 overflow-y-auto flex-1 text-sm leading-relaxed space-y-5" style={{ color: 'var(--color-text-secondary)' }}>
           <div className="p-4 rounded-lg" style={{ background: 'rgba(37,99,235,0.04)', border: '1px solid rgba(37,99,235,0.15)' }}>
-            <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: '#2563eb' }}>Important Notice</p>
+            <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: '#1d4ed8' }}>Important Notice</p>
             <p className="text-xs">
               This consent form is required under <strong>Republic Act No. 10173</strong> (Data Privacy Act of 2012) and its
               Implementing Rules and Regulations. Your personal and health data will be processed in compliance with applicable
@@ -70,7 +70,7 @@ export default function ConsentFormModal({ open, onClose }: ConsentFormModalProp
                 'Treatment and encounter records',
               ].map(item => (
                 <div key={item} className="flex items-center gap-2 text-xs">
-                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#2563eb' }} />
+                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#1d4ed8' }} />
                   {item}
                 </div>
               ))}
@@ -120,7 +120,7 @@ export default function ConsentFormModal({ open, onClose }: ConsentFormModalProp
           </section>
 
           <div className="p-4 rounded-lg" style={{ background: 'rgba(217,119,6,0.04)', border: '1px solid rgba(217,119,6,0.15)' }}>
-            <p className="text-xs font-semibold uppercase tracking-wide mb-1" style={{ color: '#d97706' }}>Without Consent</p>
+            <p className="text-xs font-semibold uppercase tracking-wide mb-1" style={{ color: '#92400e' }}>Without Consent</p>
             <p className="text-xs">
               If this consent form is not agreed to, the patient record <strong>cannot be transmitted</strong> to WAH
               or other health agencies. The record will be <strong>quarantined</strong> by the ADAPT iPaaS system and will

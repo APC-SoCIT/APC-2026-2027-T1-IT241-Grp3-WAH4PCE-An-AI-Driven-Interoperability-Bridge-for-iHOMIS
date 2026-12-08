@@ -185,10 +185,10 @@ export default function IncomingRequestsPage() {
           {requests.map(req => {
             const isPending = req.status === 'PENDING';
             const statusColors: Record<string, { bg: string; color: string }> = {
-              PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#fbbf24' },
-              COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#34d399' },
-              DENIED: { bg: 'rgba(239,68,68,0.1)', color: '#f87171' },
-              FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#f87171' },
+              PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#92400e' },
+              COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#166534' },
+              DENIED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
+              FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
             };
             const st = statusColors[req.status] || statusColors.PENDING;
 
@@ -199,7 +199,7 @@ export default function IncomingRequestsPage() {
                     <p className="text-sm font-medium">Request from {req.requesting_system}</p>
                     <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>{new Date(req.created_at).toLocaleString()}</p>
                   </div>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: st.bg, color: st.color }}>
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>
                     {req.status}
                   </span>
                 </div>
@@ -216,7 +216,7 @@ export default function IncomingRequestsPage() {
                 )}
 
                 {req.error_message && (
-                  <p className="text-xs mb-3" style={{ color: '#f87171' }}>
+                  <p className="text-xs mb-3" style={{ color: '#991b1b' }}>
                     {req.error_message}
                   </p>
                 )}

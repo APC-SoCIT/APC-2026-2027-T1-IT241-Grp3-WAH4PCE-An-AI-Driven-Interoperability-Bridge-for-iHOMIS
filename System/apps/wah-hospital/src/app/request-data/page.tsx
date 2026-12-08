@@ -104,7 +104,7 @@ export default function RequestDataPage() {
           {/* Destination Info */}
           <div className="mb-4 p-3 rounded-lg" style={{ background: 'rgba(59,130,246,0.04)', border: '1px solid rgba(59,130,246,0.1)' }}>
             <p className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>Requesting from</p>
-            <p className="text-sm font-medium mt-0.5">iHOMIS (IHOMIS-001) — <span style={{ color: '#3b82f6' }}>HL7 v2</span></p>
+            <p className="text-sm font-medium mt-0.5">iHOMIS (IHOMIS-001) — <span style={{ color: '#1d4ed8' }}>HL7 v2</span></p>
             <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
               Data in <strong>HL7 v2</strong> format will be converted to <strong>FHIR R4</strong> by iPaaS
             </p>
@@ -159,10 +159,10 @@ export default function RequestDataPage() {
                 <tbody>
                   {requests.map(req => {
                     const statusColors: Record<string, { bg: string; color: string }> = {
-                      PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#fbbf24' },
-                      COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#34d399' },
-                      FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#f87171' },
-                      DECLINED: { bg: 'rgba(239,68,68,0.1)', color: '#f87171' },
+                      PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#92400e' },
+                      COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#166534' },
+                      FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
+                      DECLINED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
                     };
                     const st = statusColors[req.status] || statusColors.PENDING;
                     return (
@@ -171,7 +171,7 @@ export default function RequestDataPage() {
                         <td className="text-xs font-mono">{req.philhealth_no || '—'}</td>
                         <td className="text-sm">{req.patient_name || '—'}</td>
                         <td>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: st.bg, color: st.color }}>{req.status}</span>
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>{req.status}</span>
                         </td>
                         <td className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{new Date(req.created_at).toLocaleString()}</td>
                       </tr>

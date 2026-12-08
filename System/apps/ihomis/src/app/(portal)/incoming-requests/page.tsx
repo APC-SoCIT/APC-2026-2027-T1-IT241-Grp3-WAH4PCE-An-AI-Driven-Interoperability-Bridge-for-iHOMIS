@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -199,14 +200,6 @@ export default function IncomingRequestsPage() {
         <div className="space-y-3" style={{ maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', paddingRight: '4px' }}>
           {requests.map(req => {
             const isPending = req.status === 'PENDING';
-            const statusColors: Record<string, { bg: string; color: string }> = {
-              PENDING: { bg: 'rgba(245,158,11,0.1)', color: '#92400e' },
-              COMPLETED: { bg: 'rgba(16,185,129,0.1)', color: '#166534' },
-              DENIED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
-              FAILED: { bg: 'rgba(239,68,68,0.1)', color: '#991b1b' },
-            };
-            const st = statusColors[req.status] || statusColors.PENDING;
-
             return (
               <div key={req.id} className="portal-card p-4">
                 <div className="flex items-start justify-between mb-3">
@@ -214,9 +207,7 @@ export default function IncomingRequestsPage() {
                     <p className="text-sm font-medium">Request from {req.requesting_system}</p>
                     <p className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>{new Date(req.created_at).toLocaleString()}</p>
                   </div>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>
-                    {req.status}
-                  </span>
+                  <StatusBadge status={req.status} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs mb-3">

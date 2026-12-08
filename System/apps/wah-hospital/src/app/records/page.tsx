@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import ConsentFormModal from '@/components/ConsentFormModal';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -225,19 +226,11 @@ export default function RecordsPage() {
                       <p className="text-sm font-medium">{rec.patient_name}</p>
                       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.birth_date || 'N/A'} · {rec.gender} · PhilHealth: {rec.philhealth_no}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       {rec.source === 'RECEIVED' && <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(37,99,235,0.08)', color: '#1d4ed8' }}>From DOH</span>}
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(139,92,246,0.08)', color: '#6d28d9' }}>FHIR R4</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{
-                        background: rec.status === 'SENT' ? 'rgba(5,150,105,0.08)' : 'rgba(217,119,6,0.08)',
-                        color: rec.status === 'SENT' ? 'var(--color-success)' : 'var(--color-warning)',
-                      }}>{rec.status}</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{
-                        background: rec.consent_signed ? 'rgba(5,150,105,0.08)' : 'rgba(220,38,38,0.08)',
-                        color: rec.consent_signed ? '#166534' : '#b91c1c',
-                      }}>
-                        {rec.consent_signed ? '✓ Consent' : '⚠ No Consent'}
-                      </span>
+                      <StatusBadge status={rec.status} />
+                      <StatusBadge status={rec.consent_signed ? 'CONSENT_SIGNED' : 'NO_CONSENT'} />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs mb-3">
@@ -271,7 +264,7 @@ export default function RecordsPage() {
                       {viewMode === 'summary' ? (
                         <div className="rounded overflow-hidden" style={{ border: '1px solid var(--color-border)' }}>
                           <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide flex items-center justify-between" style={{ background: 'var(--color-bg-primary)', borderBottom: '1px solid var(--color-border)' }}>
-                            <span>Patient Data {isEditing ? '— Editing' : '— Present vs Missing'}</span>
+                            <span>Patient Data {isEditing ? '— Editing' : '— Filled vs Missing'}</span>
                             {isEditing && (
                               <div className="flex gap-1.5">
                                 <button onClick={() => handleSaveEdit(rec)} disabled={saving} className="text-xs px-2.5 py-1 rounded-lg font-medium text-white" style={{ background: '#166534' }}>
@@ -294,9 +287,9 @@ export default function RecordsPage() {
                                       style={{ border: '1px solid var(--color-border-input)', background: 'var(--color-bg-input)' }}
                                     />
                                   ) : val ? (
-                                    <span className="flex items-center gap-1.5 font-medium"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} />{val}</span>
+                                    <span className="flex flex-wrap items-center justify-end gap-2 text-right font-medium">{val}<StatusBadge status="FILLED" /></span>
                                   ) : (
-                                    <span className="flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} />Not provided</span>
+                                    <StatusBadge status="MISSING" />
                                   )}
                                 </div>
                               );
@@ -304,8 +297,8 @@ export default function RecordsPage() {
                           </div>
                           {!isEditing && (
                             <div className="px-3 py-2 text-xs flex items-center gap-4" style={{ background: 'var(--color-bg-primary)', borderTop: '1px solid var(--color-border)' }}>
-                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#166534' }} /> Present: {fieldsList.filter(f => f.value).length}</span>
-                              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: '#92400e' }} /> Missing: {fieldsList.filter(f => !f.value).length}</span>
+                              <StatusBadge status="FILLED" label={`Filled: ${fieldsList.filter(f => f.value).length}`} />
+                              <StatusBadge status="MISSING" label={`Missing: ${fieldsList.filter(f => !f.value).length}`} />
                             </div>
                           )}
 
@@ -323,9 +316,9 @@ export default function RecordsPage() {
                                   <span className="text-xs font-medium">Data Privacy Consent</span>
                                 </label>
                               ) : (
-                                <span className="flex items-center gap-1.5 text-xs font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: rec.consent_signed ? '#166534' : '#b91c1c' }} />
-                                  Data Privacy Consent: {rec.consent_signed ? 'Signed' : 'Not Signed'}
+                                <span className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                                  Data Privacy Consent:
+                                  <StatusBadge status={rec.consent_signed ? 'CONSENT_SIGNED' : 'NO_CONSENT'} />
                                 </span>
                               )}
                             </div>

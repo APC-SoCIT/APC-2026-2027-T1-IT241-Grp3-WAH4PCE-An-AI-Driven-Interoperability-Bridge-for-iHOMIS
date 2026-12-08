@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import StatusBadge from '@/components/StatusBadge';
 
 interface PatientRecord {
   id: string;
@@ -198,12 +199,7 @@ function WahtermelonWorkspace() {
           <div className="p-3 rounded-lg border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-primary)' }}>
             <div className="flex items-center justify-between">
               <span className="font-semibold text-sm">2. ADAPT iPaaS</span>
-              <span className="status-badge" style={{
-                background: pipeline?.ipaasConnected ? 'rgba(5,150,105,0.12)' : 'rgba(220,38,38,0.12)',
-                color: pipeline?.ipaasConnected ? 'var(--color-success)' : 'var(--color-error)',
-              }}>
-                {pipeline?.ipaasConnected ? 'Reachable' : 'Unreachable'}
-              </span>
+              <StatusBadge status={pipeline?.ipaasConnected ? 'SUCCESS' : 'ERROR'} label={pipeline?.ipaasConnected ? 'Reachable' : 'Unreachable'} />
             </div>
             <div className="mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>
               {pipeline?.ipaasUrl || 'http://127.0.0.1:3000/api'}
@@ -212,12 +208,7 @@ function WahtermelonWorkspace() {
           <div className="p-3 rounded-lg border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg-primary)' }}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-sm">3. Wahtermelon API</span>
-              <span className="status-badge" style={{
-                background: healthOk ? 'rgba(5,150,105,0.12)' : connOk ? 'rgba(217,119,6,0.14)' : 'rgba(220,38,38,0.12)',
-                color: healthOk ? 'var(--color-success)' : connOk ? 'var(--color-warning)' : 'var(--color-error)',
-              }}>
-                {badgeLabel}
-              </span>
+              <StatusBadge status={healthOk ? 'SUCCESS' : connOk ? 'WARNING' : 'ERROR'} label={badgeLabel} />
             </div>
             <div className="mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>
               {wah?.partnerUrl || 'https://edu-api.wah.ph/api/v1/partner'}
@@ -269,12 +260,7 @@ function WahtermelonWorkspace() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-sm truncate">{rec.patient_name}</span>
-                        <span className="status-badge" style={{
-                          background: rec.consent_signed ? 'rgba(5,150,105,0.12)' : 'rgba(220,38,38,0.12)',
-                          color: rec.consent_signed ? 'var(--color-success)' : 'var(--color-error)',
-                        }}>
-                          {rec.consent_signed ? rec.status : 'No Consent'}
-                        </span>
+                        <StatusBadge status={rec.consent_signed ? rec.status : 'NO_CONSENT'} />
                       </div>
                       <div className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
                         PhilHealth: {rec.philhealth_no || 'N/A'} · Dx: {rec.diagnosis_code || 'N/A'}
@@ -362,12 +348,7 @@ function WahtermelonWorkspace() {
               <div className="portal-card p-5">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-sm font-bold">Transfer Result</h2>
-                  <span className="status-badge" style={{
-                    background: result.success ? 'rgba(5,150,105,0.12)' : 'rgba(220,38,38,0.12)',
-                    color: result.success ? 'var(--color-success)' : 'var(--color-error)',
-                  }}>
-                    {result.success ? 'Delivered' : 'Failed at Partner API'}
-                  </span>
+                  <StatusBadge status={result.success ? 'SUCCESS' : 'ERROR'} label={result.success ? 'Delivered' : 'Failed at Partner API'} />
                 </div>
                 <div className="text-xs space-y-1 mb-3">
                   <div>
@@ -386,12 +367,7 @@ function WahtermelonWorkspace() {
                           {s.id !== undefined && s.id !== null && <span className="ml-2" style={{ color: 'var(--color-text-muted)' }}>ID: {String(s.id)}</span>}
                           {s.error && <span className="ml-2" style={{ color: 'var(--color-error)' }}>{s.code ? `[${s.code}] ` : ''}{s.error}</span>}
                         </div>
-                        <span className="status-badge" style={{
-                          background: s.ok ? 'rgba(5,150,105,0.12)' : 'rgba(220,38,38,0.12)',
-                          color: s.ok ? 'var(--color-success)' : 'var(--color-error)',
-                        }}>
-                          HTTP {s.status}
-                        </span>
+                        <StatusBadge status={s.ok ? 'SUCCESS' : 'ERROR'} label={`HTTP ${s.status}`} />
                       </div>
                     ))}
                   </div>

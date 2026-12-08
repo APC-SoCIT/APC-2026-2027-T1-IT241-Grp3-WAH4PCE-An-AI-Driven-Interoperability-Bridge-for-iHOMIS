@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -87,13 +88,8 @@ export default function RecordsPage() {
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.dob || 'N/A'} · {rec.sex} · PhilHealth: {rec.philhealth_no}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="status-badge" style={{ background: 'rgba(124,58,237,0.1)', color: '#6d28d9' }}>SAVED</span>
-                    <span className="status-badge" style={{
-                      background: rec.consent_signed ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                      color: rec.consent_signed ? '#166534' : '#991b1b',
-                    }}>
-                      {rec.consent_signed ? 'Consent Signed' : 'Missing Consent'}
-                    </span>
+                    <StatusBadge status="SAVED" />
+                    <StatusBadge status={rec.consent_signed ? 'CONSENT_SIGNED' : 'NO_CONSENT'} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs mb-3">

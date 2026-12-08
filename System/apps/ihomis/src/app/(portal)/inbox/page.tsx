@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import StatusBadge from '@/components/StatusBadge';
 
 async function safeFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -78,7 +79,7 @@ export default function InboxPage() {
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{rec.dob || 'N/A'} · {rec.sex} · PhilHealth: {rec.philhealth_no}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="status-badge" style={{ background: 'rgba(20,184,166,0.1)', color: '#0f766e' }}>RECEIVED</span>
+                    <StatusBadge status="RECEIVED" />
                     <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>from WAH</span>
                   </div>
                 </div>

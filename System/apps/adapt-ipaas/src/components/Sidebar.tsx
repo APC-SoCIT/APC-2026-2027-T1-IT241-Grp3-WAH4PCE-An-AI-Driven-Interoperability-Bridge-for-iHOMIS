@@ -14,6 +14,7 @@ const iconProps = {
 interface NavItem {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: ReactNode;
 }
 
@@ -23,7 +24,7 @@ const mainNavItems: NavItem[] = [
     icon: <svg {...iconProps}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>,
   },
   {
-    href: '/transactions', label: 'Transaction Logs',
+    href: '/transactions', label: 'Transaction Logs', mobileLabel: 'Transactions',
     icon: <svg {...iconProps}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>,
   },
   {
@@ -168,22 +169,23 @@ export default function Sidebar() {
       </header>
 
       {/* Mobile: bottom navigation */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-line-soft bg-white px-2 py-1.5 lg:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-line-soft bg-white px-2 py-1.5 lg:hidden">
         {visibleItems.map(item => {
           const active = isActive(pathname, item.href);
+          const mobileText = item.mobileLabel ?? item.label;
           return (
             <Link
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`mx-0.5 flex min-h-[56px] min-w-[68px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-1 text-[12px] ${
+              className={`flex min-h-[56px] min-w-[74px] flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-[1.5px] px-1 text-center ${
                 active
                   ? 'border-brand bg-brand-tint font-bold text-brand-hover'
                   : 'border-transparent font-medium text-pending-fg'
               }`}
             >
               {item.icon}
-              <span className="truncate">{item.label}</span>
+              <span className="w-full truncate text-[11px] leading-tight">{mobileText}</span>
             </Link>
           );
         })}

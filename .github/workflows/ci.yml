@@ -1,0 +1,195 @@
+name: CI
+
+# Runs on every pull request. release.yml also calls this workflow before publishing images,
+# so nothing is published from a commit that has not passed it.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+# A new push to the same PR cancels the older run. Runs started by release.yml are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 20 # matches System/Dockerfile (node:20-alpine); Next 16 needs >= 20.9
+  NEXT_TELEMETRY_DISABLED: 1
+
+defaults:
+  run:
+    working-directory: System
+
+jobs:
+  # ESLint + TypeScript for each Next.js app. Existing errors are tolerated (see ratchet-baseline.json);
+  # a change that adds new ones fails. Details: .github/scripts/ratchet.mjs
+  quality:
+    name: Lint and types (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [adapt-ipaas, ihomis, wah-hospital]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: System/package-lock.json
+
+      - run: npm ci
+
+      - name: ESLint (no new errors)
+        run: node ../.github/scripts/ratchet.mjs ${{ matrix.app }} eslint
+
+      - name: TypeScript (no new errors)
+        if: ${{ !cancelled() }} # still run when ESLint failed, so both results show up in one run
+        run: node ../.github/scripts/ratchet.mjs ${{ matrix.app }} tsc
+
+  # Production build of each app. Needs no secrets: the Mongo URI is only read when a request arrives.
+  build:
+    name: Build (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: adapt-ipaas, package: adapt-ipaas }
+          - { app: ihomis, package: org-portal } # folder name differs from the npm package name
+          - { app: wah-hospital, package: wah-hospital }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: System/package-lock.json
+
+      - run: npm ci
+
+      # Next's incremental build cache; recommended in the Next.js CI docs.
+      - uses: actions/cache@v4
+        with:
+          path: System/apps/${{ matrix.app }}/.next/cache
+          key: next-${{ matrix.app }}-${{ hashFiles('System/package-lock.json') }}-${{ hashFiles(format('System/apps/{0}/src/**', matrix.app)) }}
+          restore-keys: |
+            next-${{ matrix.app }}-${{ hashFiles('System/package-lock.json') }}-
+            next-${{ matrix.app }}-
+
+      - run: npx turbo run build --filter=${{ matrix.package }}
+
+  # The Go transform service used by adapt-ipaas.
+  go-mapper:
+    name: Go mapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: System/apps/adapt-ipaas/go-mapper
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: System/apps/adapt-ipaas/go-mapper/go.mod
+          cache: false # the module has no dependencies, so there is no go.sum to key a cache on
+
+      # main.go is not gofmt-clean today, so this only warns. After running `gofmt -w .` once in
+      # go-mapper/, change the `echo "::warning ..."` line below into an `exit 1` to enforce it.
+      - name: gofmt (warning only)
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::warning title=gofmt::These files are not gofmt-formatted: $unformatted"
+          fi
+
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+
+  # Applies the MongoDB schema/validators to a throwaway Mongo. Catches a broken $jsonSchema or index
+  # definition before it reaches a real database. Run twice because the script promises to be idempotent.
+  database:
+    name: MongoDB schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: System/package-lock.json
+
+      - run: npm ci
+
+      - name: Initialize schema (fresh database)
+        run: node database/mongodb/init_mongodb.mjs
+
+      - name: Initialize schema again (idempotency)
+        run: node database/mongodb/init_mongodb.mjs
+
+  # Builds the deployable images exactly as docker-compose / the Proxmox deploy does. Nothing is pushed here.
+  docker:
+    name: Docker image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: adapt-ipaas, context: System, file: System/Dockerfile, build-args: "APP_NAME=adapt-ipaas" }
+          - { image: ihomis, context: System, file: System/Dockerfile, build-args: "APP_NAME=ihomis" }
+          - { image: wah-hospital, context: System, file: System/Dockerfile, build-args: "APP_NAME=wah-hospital" }
+          - { image: go-mapper, context: System/apps/adapt-ipaas/go-mapper, file: System/apps/adapt-ipaas/go-mapper/Dockerfile, build-args: "" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.build-args }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  # One stable name to mark as "required" in branch protection, instead of listing every matrix job.
+  ci-passed:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [quality, build, go-mapper, database, docker]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Fail if any required job failed or was cancelled
+        run: |
+          echo "Results: ${{ join(needs.*.result, ', ') }}"
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi
